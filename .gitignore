@@ -1,0 +1,25 @@
+# Keep private calibration, vendor firmware, RAM images and Kbuild outputs local.
+*.bin
+*.img
+*.ubi
+*.itb
+*.dtb
+*.pem
+*.key
+*.ko
+*.o
+*.mod
+*.cmd
+*.mod.c
+Module.symvers
+modules.order
+.config
+*.pyc
+__pycache__/
+sbe1v1k-cal/
+[Aa][Rr][Tt]/
+private/
+build/
+wireless/
+linux-6.12.122/
+openwrt/
