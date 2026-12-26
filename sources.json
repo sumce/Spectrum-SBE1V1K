@@ -1,0 +1,64 @@
+{
+  "qca-nss-dp": {
+    "repo": "https://github.com/CodeLinaro-mirror/qsdk_oss_lklm_nss-dp",
+    "commit": "1145ac46a0c0c63170d2973949c398300aad5b93",
+    "branch": "NHSS.QSDK.12.5",
+    "date": "2024-11-18"
+  },
+  "qca-nss-ecm": {
+    "repo": "https://github.com/CodeLinaro-mirror/qsdk_oss_lklm_qca-nss-ecm",
+    "commit": "30fbfa493d700270ac6c14685290f340b6ead28c",
+    "branch": "NHSS.QSDK.12.5",
+    "date": "2024-11-06"
+  },
+  "qca-nss-ppe": {
+    "repo": "https://github.com/CodeLinaro-mirror/qsdk_oss_lklm_nss-ppe",
+    "commit": "5b47e840a5e2d927bcfdd40183afbd5b33aca209",
+    "branch": "NHSS.QSDK.12.5",
+    "date": "2025-01-23"
+  },
+  "qca-nss-sfe": {
+    "repo": "https://github.com/CodeLinaro-mirror/qsdk_oss_lklm_shortcut-fe",
+    "commit": "29e3bae970fabd281a1e179174b3a24229e425fa",
+    "branch": "NHSS.QSDK.12.5",
+    "date": "2024-12-01"
+  },
+  "qca-ssdk": {
+    "repo": "https://github.com/CodeLinaro-mirror/qsdk_oss_lklm_qca-ssdk",
+    "commit": "a7745a8d10949778739fd61f11f77f0fbcd07148",
+    "branch": "NHSS.QSDK.12.5",
+    "date": "2025-02-10"
+  },
+  "openwrt": {
+    "repo": "https://github.com/openwrt/openwrt",
+    "tag": "v25.12.7",
+    "commit": "9b2171e9c4934faed2e074f9075c26686b55b505"
+  },
+  "board-reference": {
+    "repo": "https://github.com/1451229086/sbe1v1k-wrt-builder",
+    "path": "25.12-6.12/patches",
+    "commit": "aa9392e39336612c33270247da9a2fef14e5e0fe"
+  },
+  "ath12k-direct-switch-reference": {
+    "repo": "https://github.com/LS3434/openwrt-sbe1v1k",
+    "commit": "4b658848a2aaf8935b8db693f96912b39777da3b",
+    "path": "package/kernel/mac80211/patches/ath12k",
+    "author": "JiaY-shi"
+  },
+  "ath12k-calibration-variant": {
+    "repo": "https://github.com/openwrt/openwrt",
+    "commit": "24ab1e83d0524d8cd783b6fafc4c4eacab69aa94",
+    "path": "package/kernel/mac80211/patches/ath12k/700-ath12k-read-calibration-variant-from-dt.patch",
+    "author": "Andrew LaMarche"
+  },
+  "board-radio-reference": {
+    "repo": "https://github.com/openwrt/openwrt",
+    "commit": "31c49dd07660a8c9a3b8a34f6fb66ec37244c948",
+    "path": "target/linux/qualcommbe"
+  },
+  "backports": {
+    "repo": "https://github.com/openwrt/backports",
+    "tag": "backports-v6.18.67",
+    "sha256": "6c73e62e94ac5c8fcf3c7494a3692744cc4dd3dfe8da2a22539639ef7f39c70e"
+  }
+}

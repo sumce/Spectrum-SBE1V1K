@@ -1,0 +1,27 @@
+PPE_DS = 1
+Compiler = 14.3.0
+Kernel config SHA256 = 050d925153daeb4de5c3accbab32f83e92bfa330ee1d4b7b1066b9373bcbc5dd
+Kernel Module.symvers SHA256 = c292cf53e7c53ea3532e0b0891f15816fdf52b73c75bd722afea6a804a271747
+Built vmlinux SHA256 = e2c51158716df7202919c79ab0e9ff6170f9be271c8604bce4e40f954916e84a
+qca-ssdk.ko                    ARM64  imports 148  unresolved 0  depends -
+  sha256 58b0cfd26c7eb25f83f8e7f2cbbe6f0fa1cbcca05e437745c3adde73baeb826b
+qca-nss-ppe.ko                 ARM64  imports 205  unresolved 0  depends qca-ssdk
+  sha256 b405586f8519db2e9467585fe2826fd92d44207635eb5a063dcae9ce6b70f40a
+qca-nss-ppe-rule.ko            ARM64  imports  77  unresolved 0  depends qca-nss-ppe
+  sha256 cc13ac16c62d7ac43d7011c3fbc38b0c7dd16ab82a3a2dc48b7ba7b19160b612
+qca-nss-dp.ko                  ARM64  imports 213  unresolved 0  depends qca-ssdk,qca-nss-ppe
+  sha256 108a796468fbebf88b22606e8a2b0c2d542b3355cf1e2076b7ac4c25631dc7ce
+qca-nss-ppe-vp.ko              ARM64  imports  58  unresolved 0  depends qca-nss-ppe,qca-nss-dp
+  sha256 c70b764c20ed5b67047743480ba542cf9a09895e4945bad49ed505fcce55af3b
+qca-nss-ppe-vlan.ko            ARM64  imports  54  unresolved 0  depends qca-nss-ppe,qca-nss-ppe-vp
+  sha256 4a8e3b3a8b2f57a4055fe36a251350dfa5e10fcce34f030beb138b7019acb7d3
+qca-nss-ppe-bridge-mgr.ko      ARM64  imports  49  unresolved 0  depends qca-nss-ppe,qca-nss-ppe-vlan
+  sha256 4d9b75ef7c67b89a5cc25b27527f8bfb41ffa1f52c716b8a2a7e213d644611d7
+qca-nss-sfe.ko                 ARM64  imports  88  unresolved 0  depends -
+  sha256 e5df91e4f7f5c44a4abe74242600d86d822ced89fef7529f7f5bb6b76bb14770
+ecm.ko                         ARM64  imports 148  unresolved 0  depends qca-nss-ppe,qca-nss-sfe,qca-nss-ppe-vp
+  sha256 ba0f00cc21c057b264b7b8a5334598a6a272dceceef8c8dd2ba8f322534ea3da
+qca-nss-ppe-ds.ko              ARM64  imports  29  unresolved 0  depends qca-nss-ppe-vp,qca-nss-dp,qca-nss-ppe
+  sha256 6b1763ac8cfeb84f5384dd2479fdfcbe20b742696c654e990e877872a3eadcc5
+vermagic = 6.12.122 SMP mod_unload aarch64
+PASS  10 modules, static checks only

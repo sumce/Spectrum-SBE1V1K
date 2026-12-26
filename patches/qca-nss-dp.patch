@@ -1,0 +1,666 @@
+diff --git a/hal/dp_ops/edma_dp/edma_v2/edma.c b/hal/dp_ops/edma_dp/edma_v2/edma.c
+index fab9592..98d0782 100644
+--- a/hal/dp_ops/edma_dp/edma_v2/edma.c
++++ b/hal/dp_ops/edma_dp/edma_v2/edma.c
+@@ -906,6 +906,7 @@ skip_loopback:
+ #endif
+ 	return 0;
+ 
++#if defined(NSS_DP_EDMA_LOOPBACK_SUPPORT) || defined(NSS_DP_PPEDS_SUPPORT)
+ fail:
+ #if defined(NSS_DP_EDMA_LOOPBACK_SUPPORT)
+ 	if (edma_gbl_ctx.loopback_en) {
+@@ -917,6 +918,7 @@ fail:
+ #endif
+ 
+ 	return -EINVAL;
++#endif
+ }
+ 
+ #if defined(NSS_DP_EDMA_LOOPBACK_SUPPORT)
+@@ -1399,7 +1401,6 @@ static struct ctl_table edma_sub[] = {
+ 		.mode           =       0644,
+ 		.proc_handler   =       edma_hang_recovery_handler
+ 	},
+-	{}
+ };
+ 
+ /*
+@@ -2064,7 +2065,7 @@ static int edma_hang_recovery(void)
+  * edma_hang_recovery_handler()
+  *	to trigger recovery API for EDMA hang
+  */
+-int edma_hang_recovery_handler(struct ctl_table *table, int write,
++int edma_hang_recovery_handler(const struct ctl_table *table, int write,
+                 void __user *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+diff --git a/hal/dp_ops/edma_dp/edma_v2/edma.h b/hal/dp_ops/edma_dp/edma_v2/edma.h
+index 23abedd..8bf28f1 100644
+--- a/hal/dp_ops/edma_dp/edma_v2/edma.h
++++ b/hal/dp_ops/edma_dp/edma_v2/edma.h
+@@ -460,7 +460,7 @@ void edma_misc_stats_free(void);
+ void edma_enable_interrupts(struct edma_gbl_ctx *egc);
+ void edma_disable_interrupts(struct edma_gbl_ctx *egc);
+ void edma_configure_rps_hash_map(struct edma_gbl_ctx *egc);
+-int edma_hang_recovery_handler(struct ctl_table *table, int write, void __user *buffer, size_t *lenp, loff_t *ppos);
++int edma_hang_recovery_handler(const struct ctl_table *table, int write, void __user *buffer, size_t *lenp, loff_t *ppos);
+ 
+ /*
+  * edma_reg_read()
+diff --git a/hal/dp_ops/edma_dp/edma_v2/edma_cfg_rx.c b/hal/dp_ops/edma_dp/edma_v2/edma_cfg_rx.c
+index 5f8c2b3..22724d8 100644
+--- a/hal/dp_ops/edma_dp/edma_v2/edma_cfg_rx.c
++++ b/hal/dp_ops/edma_dp/edma_v2/edma_cfg_rx.c
+@@ -1524,7 +1524,7 @@ void edma_cfg_rx_napi_add(struct edma_gbl_ctx *egc, struct net_device *netdev)
+  * Similarly, whenever the free Rx ring descriptor count crosses the X-ON value,
+  * the ring level flow control will be disabled.
+  */
+-int edma_cfg_rx_fc_enable_handler(struct ctl_table *table, int write,
++int edma_cfg_rx_fc_enable_handler(const struct ctl_table *table, int write,
+ 		void __user *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+@@ -1582,7 +1582,7 @@ int edma_cfg_rx_fc_enable_handler(struct ctl_table *table, int write,
+  * edma_cfg_rx_queue_tail_drop_handler()
+  *	API to enable/disable queue tail drop configuration
+  */
+-int edma_cfg_rx_queue_tail_drop_handler(struct ctl_table *table, int write,
++int edma_cfg_rx_queue_tail_drop_handler(const struct ctl_table *table, int write,
+ 		void __user *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+@@ -1629,7 +1629,7 @@ int edma_cfg_rx_queue_tail_drop_handler(struct ctl_table *table, int write,
+  * edma_cfg_rx_rps()
+  *	API to configure RPS hash mapping for the given number of cores
+  */
+-int edma_cfg_rx_rps(struct ctl_table *table, int write,
++int edma_cfg_rx_rps(const struct ctl_table *table, int write,
+ 		void __user *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+@@ -1666,7 +1666,7 @@ int edma_cfg_rx_rps(struct ctl_table *table, int write,
+  * us to distinguish between rps_num_core and rps_bitmap_core as both
+  * are calling the same configure hash function.
+  */
+-int edma_cfg_rx_rps_bitmap(struct ctl_table *table, int write,
++int edma_cfg_rx_rps_bitmap(const struct ctl_table *table, int write,
+ 		void __user *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+diff --git a/hal/dp_ops/edma_dp/edma_v2/edma_cfg_rx.h b/hal/dp_ops/edma_dp/edma_v2/edma_cfg_rx.h
+index 8eb5109..c9b7d15 100644
+--- a/hal/dp_ops/edma_dp/edma_v2/edma_cfg_rx.h
++++ b/hal/dp_ops/edma_dp/edma_v2/edma_cfg_rx.h
+@@ -67,13 +67,13 @@ void edma_cfg_rx_rings_enable(struct edma_gbl_ctx *egc);
+ void edma_cfg_rx_rings_disable(struct edma_gbl_ctx *egc);
+ void edma_cfg_rx_ring_reset(struct edma_rxdesc_ring *ring);
+ bool edma_cfg_rx_ring_en_mapped_queues(struct edma_gbl_ctx *egc, uint16_t ring_id, bool enable);
+-int edma_cfg_rx_fc_enable_handler(struct ctl_table *table, int write,
++int edma_cfg_rx_fc_enable_handler(const struct ctl_table *table, int write,
+ 		void __user *buffer, size_t *lenp, loff_t *ppos);
+ void edma_cfg_rx_page_mode_and_jumbo(struct edma_gbl_ctx *egc);
+-int edma_cfg_rx_queue_tail_drop_handler(struct ctl_table *table, int write,
++int edma_cfg_rx_queue_tail_drop_handler(const struct ctl_table *table, int write,
+ 		void __user *buffer, size_t *lenp, loff_t *ppos);
+-int edma_cfg_rx_rps(struct ctl_table *table, int write,
++int edma_cfg_rx_rps(const struct ctl_table *table, int write,
+ 		void __user *buffer, size_t *lenp, loff_t *ppos);
+-int edma_cfg_rx_rps_bitmap(struct ctl_table *table, int write,
++int edma_cfg_rx_rps_bitmap(const struct ctl_table *table, int write,
+ 		void __user *buffer, size_t *lenp, loff_t *ppos);
+ #endif	/* __EDMA_CFG_RX_H__ */
+diff --git a/hal/dp_ops/edma_dp/edma_v2/edma_dp.c b/hal/dp_ops/edma_dp/edma_v2/edma_dp.c
+index 2e9914c..20c84ad 100644
+--- a/hal/dp_ops/edma_dp/edma_v2/edma_dp.c
++++ b/hal/dp_ops/edma_dp/edma_v2/edma_dp.c
+@@ -373,6 +373,8 @@ static int edma_dp_deinit(struct nss_dp_data_plane_ctx *dpc)
+ 	struct nss_dp_dev *dp_dev = (struct nss_dp_dev *)netdev_priv(netdev);
+ 	struct ppe_drv_iface *iface;
+ 
++	WRITE_ONCE(edma_gbl_ctx.netdev_arr[nss_dp_get_idx_from_macid(dp_dev->macid)], NULL);
++	synchronize_net();
+ 	free_percpu(dp_dev->dp_info.pcpu_stats.rx_stats);
+ 	free_percpu(dp_dev->dp_info.pcpu_stats.tx_stats);
+ 
+diff --git a/hal/dp_ops/edma_dp/edma_v2/edma_rx.c b/hal/dp_ops/edma_dp/edma_v2/edma_rx.c
+index f9d82e4..d6b54de 100644
+--- a/hal/dp_ops/edma_dp/edma_v2/edma_rx.c
++++ b/hal/dp_ops/edma_dp/edma_v2/edma_rx.c
+@@ -388,7 +388,7 @@ static inline int edma_rx_alloc_buffer_list(struct edma_rxfill_ring *rxfill_ring
+ 		/*
+ 		 * Allocate one skb and add to refill list
+ 		 */
+-		skb_alloc = netdev_alloc_skb_fast(NULL, rx_alloc_size);
++		skb_alloc = netdev_alloc_skb(NULL, rx_alloc_size);
+ 		if (likely(skb_alloc)) {
+ 			list_add_tail(&skb_alloc->list, &rx_skb_alloc);
+ 			num_alloc++;
+@@ -469,21 +469,10 @@ static inline int edma_rx_alloc_buffer_list(struct edma_rxfill_ring *rxfill_ring
+ 		EDMA_RXFILL_PACKET_LEN_SET(rxfill_desc,
+ 				((uint32_t)(buf_len) & EDMA_RXFILL_BUF_SIZE_MASK));
+ 
+-		/*
+-		 * Invalidate skb->data
+-		 * A73 flush operation does an invalidate operation as well.
+-		 * If the packet is fast transmitted and hence fast recycled,
+-		 * we can be assured that invalidate was already done at the
+-		 * time of previous transmit
+-		 */
+-		if (unlikely(!skb->fast_recycled)) {
+-			dmac_inv_range_no_dsb((void *)skb->data,
+-					      (void *)(skb->data + rx_alloc_size -
+-					      EDMA_RX_SKB_HEADROOM -
+-					      NET_IP_ALIGN));
+-
+-		}
+-		skb->fast_recycled = 0;
++		/* Standard Linux SKBs have no QSDK fast-recycle flag. */
++		dmac_inv_range_no_dsb((void *)skb->data,
++				      (void *)(skb->data + rx_alloc_size -
++				      EDMA_RX_SKB_HEADROOM - NET_IP_ALIGN));
+ 
+ 		prod_idx = (prod_idx + 1) & EDMA_RX_RING_SIZE_MASK;
+ 
+diff --git a/hal/dp_ops/edma_dp/edma_v2/edma_tx.c b/hal/dp_ops/edma_dp/edma_v2/edma_tx.c
+index 71fe0eb..9ce550f 100644
+--- a/hal/dp_ops/edma_dp/edma_v2/edma_tx.c
++++ b/hal/dp_ops/edma_dp/edma_v2/edma_tx.c
+@@ -41,7 +41,6 @@ uint32_t edma_tx_complete(uint32_t work_to_do, struct edma_txcmpl_ring *txcmpl_r
+ 	uint32_t cons_idx;
+ 	uint32_t data;
+ 	struct sk_buff *skb;
+-	struct sk_buff_head h;
+ 	uint32_t txcmpl_errors;
+ 	uint32_t avail, count;
+ 	uint8_t cpu_id;
+@@ -90,7 +89,6 @@ uint32_t edma_tx_complete(uint32_t work_to_do, struct edma_txcmpl_ring *txcmpl_r
+ 
+ 	dsb(st);
+ 
+-	skb_queue_head_init(&h);
+ 
+ 	/*
+ 	 * TODO:
+@@ -145,26 +143,14 @@ uint32_t edma_tx_complete(uint32_t work_to_do, struct edma_txcmpl_ring *txcmpl_r
+ 				u64_stats_update_end(&txcmpl_stats->syncp);
+ 			}
+ 
+-			/*
+-			 * Fast-recycle the SKB with a list, if skb is originally allocated
+-			 * from recycler and has been fast trasmitted
+-			 */
+-			if (likely(skb->fast_xmit) && likely(skb->is_from_recycler)) {
+-				dev_check_skb_fast_recyclable(skb);
+-				__skb_queue_head(&h, skb);
+-			} else {
+-				dev_kfree_skb(skb);
+-			}
++			/* Standard completion path without the vendor skb recycler. */
++			napi_consume_skb(skb, 0);
+ 		}
+ 
+ 		cons_idx = ((cons_idx + 1) & EDMA_TX_RING_SIZE_MASK);
+ 		txcmpl = EDMA_TXCMPL_DESC(txcmpl_ring, cons_idx);
+ 	}
+ 
+-	if (likely(!skb_queue_empty(&h))) {
+-		dev_kfree_skb_list_fast(&h);
+-	}
+-
+ 	txcmpl_ring->cons_idx = cons_idx;
+ 	txcmpl_ring->avail_pkt -= count;
+ 
+@@ -429,7 +415,7 @@ static inline void edma_tx_fill_pp_desc(struct nss_dp_dev *dp_dev, struct edma_p
+ 	EDMA_SRC_INFO_SET(txd, dp_dev->macid);
+ #endif
+ 
+-	EDMA_TXDESC_INT_PRI_SET(txd, skb_get_int_pri(skb));
++	/* Leave hardware internal priority at its descriptor default. */
+ }
+ 
+ /*
+@@ -693,16 +679,6 @@ enum edma_tx edma_tx_ring_xmit(struct net_device *netdev, struct nss_dp_vp_tx_in
+ 		txdesc = edma_tx_skb_first_desc(dp_dev, txdesc_ring, dptxi, skb, &hw_next_to_use, stats);
+ 		EDMA_TXDESC_ENDIAN_SET(txdesc);
+ 		num_desc_filled++;
+-
+-		/*
+-		 * We set fast_recycled flag if packet has taken the
+-		 * SFE fast transmit path, so that any Rx DMA driver
+-		 * that allocates this packet later can avoid
+-		 * an invalidate operation
+-		 */
+-		if (likely(skb->fast_xmit) && likely(skb->is_from_recycler)) {
+-			skb->fast_recycled = 1;
+-		}
+ 	} else {
+ 		num_tx_desc_needed = edma_tx_num_descs_for_sg(skb);
+ 
+diff --git a/nss_dp_ethtools.c b/nss_dp_ethtools.c
+index ddfe0c1..033f864 100644
+--- a/nss_dp_ethtools.c
++++ b/nss_dp_ethtools.c
+@@ -206,7 +206,7 @@ static int32_t nss_dp_set_pauseparam(struct net_device *netdev,
+  * nss_dp_fal_to_ethtool_linkmode_xlate()
+  *	Translate linkmode from FAL type to ethtool type.
+  */
+-static inline void nss_dp_fal_to_ethtool_linkmode_xlate(uint32_t *xlate_to, uint32_t *xlate_from)
++static inline void nss_dp_fal_to_ethtool_linkmode_xlate(unsigned long *xlate_to, uint32_t *xlate_from)
+ {
+ 	uint32_t pos;
+ 
+@@ -214,29 +214,27 @@ static inline void nss_dp_fal_to_ethtool_linkmode_xlate(uint32_t *xlate_to, uint
+ 		pos = ffs(*xlate_from);
+ 		switch (1 << (pos - 1)) {
+ 		case FAL_PHY_EEE_10BASE_T:
+-			*xlate_to |= SUPPORTED_10baseT_Full;
++			linkmode_set_bit(ETHTOOL_LINK_MODE_10baseT_Full_BIT, xlate_to);
+ 			break;
+ 
+ 		case FAL_PHY_EEE_100BASE_T:
+-			*xlate_to |= SUPPORTED_100baseT_Full;
++			linkmode_set_bit(ETHTOOL_LINK_MODE_100baseT_Full_BIT, xlate_to);
+ 			break;
+ 
+ 		case FAL_PHY_EEE_1000BASE_T:
+-			*xlate_to |= SUPPORTED_1000baseT_Full;
++			linkmode_set_bit(ETHTOOL_LINK_MODE_1000baseT_Full_BIT, xlate_to);
+ 			break;
+ 
+ 		case FAL_PHY_EEE_2500BASE_T:
+-			*xlate_to |= SUPPORTED_2500baseX_Full;
++			linkmode_set_bit(ETHTOOL_LINK_MODE_2500baseT_Full_BIT, xlate_to);
+ 			break;
+ 
+ 		case FAL_PHY_EEE_5000BASE_T:
+-			/*
+-			 * Ethtool does not support enumeration for 5G.
+-			 */
++			linkmode_set_bit(ETHTOOL_LINK_MODE_5000baseT_Full_BIT, xlate_to);
+ 			break;
+ 
+ 		case FAL_PHY_EEE_10000BASE_T:
+-			*xlate_to |= SUPPORTED_10000baseT_Full;
++			linkmode_set_bit(ETHTOOL_LINK_MODE_10000baseT_Full_BIT, xlate_to);
+ 			break;
+ 		}
+ 
+@@ -248,7 +246,7 @@ static inline void nss_dp_fal_to_ethtool_linkmode_xlate(uint32_t *xlate_to, uint
+  * nss_dp_get_eee()
+  *	Get EEE settings.
+  */
+-static int32_t nss_dp_get_eee(struct net_device *netdev, struct ethtool_eee *eee)
++static int32_t nss_dp_get_eee(struct net_device *netdev, struct ethtool_keee *eee)
+ {
+ 	struct nss_dp_dev *dp_priv = (struct nss_dp_dev *)netdev_priv(netdev);
+ 	fal_port_eee_cfg_t port_eee_cfg;
+@@ -266,9 +264,9 @@ static int32_t nss_dp_get_eee(struct net_device *netdev, struct ethtool_eee *eee
+ 	/*
+ 	 * Translate the FAL linkmode types to ethtool linkmode types.
+ 	 */
+-	nss_dp_fal_to_ethtool_linkmode_xlate(&eee->supported, &port_eee_cfg.capability);
+-	nss_dp_fal_to_ethtool_linkmode_xlate(&eee->advertised, &port_eee_cfg.advertisement);
+-	nss_dp_fal_to_ethtool_linkmode_xlate(&eee->lp_advertised, &port_eee_cfg.link_partner_advertisement);
++	nss_dp_fal_to_ethtool_linkmode_xlate(eee->supported, &port_eee_cfg.capability);
++	nss_dp_fal_to_ethtool_linkmode_xlate(eee->advertised, &port_eee_cfg.advertisement);
++	nss_dp_fal_to_ethtool_linkmode_xlate(eee->lp_advertised, &port_eee_cfg.link_partner_advertisement);
+ 	eee->eee_enabled = port_eee_cfg.enable;
+ 	eee->eee_active = port_eee_cfg.eee_status;
+ 	eee->tx_lpi_enabled = port_eee_cfg.lpi_tx_enable;
+@@ -281,7 +279,7 @@ static int32_t nss_dp_get_eee(struct net_device *netdev, struct ethtool_eee *eee
+  * nss_dp_set_eee()
+  *	Set EEE settings.
+  */
+-static int32_t nss_dp_set_eee(struct net_device *netdev, struct ethtool_eee *eee)
++static int32_t nss_dp_set_eee(struct net_device *netdev, struct ethtool_keee *eee)
+ {
+ 	struct nss_dp_dev *dp_priv = (struct nss_dp_dev *)netdev_priv(netdev);
+ 	fal_port_eee_cfg_t port_eee_cfg, port_eee_cur_cfg;
+@@ -306,10 +304,9 @@ static int32_t nss_dp_set_eee(struct net_device *netdev, struct ethtool_eee *eee
+ 	/*
+ 	 * Translate the ethtool speed types to FAL speed types.
+ 	 */
+-	while (eee->advertised) {
+-		pos = ffs(eee->advertised);
+-		switch (1 << (pos - 1)) {
+-		case ADVERTISED_10baseT_Full:
++	for_each_set_bit(pos, eee->advertised, __ETHTOOL_LINK_MODE_MASK_NBITS) {
++		switch (pos) {
++		case ETHTOOL_LINK_MODE_10baseT_Full_BIT:
+ 			if (port_eee_cur_cfg.capability & FAL_PHY_EEE_10BASE_T) {
+ 				port_eee_cfg.advertisement |= FAL_PHY_EEE_10BASE_T;
+ 				break;
+@@ -318,7 +315,7 @@ static int32_t nss_dp_set_eee(struct net_device *netdev, struct ethtool_eee *eee
+ 			netdev_dbg(netdev, "Advertised value 10baseT_Full is not supported\n");
+ 			return -EIO;
+ 
+-		case ADVERTISED_100baseT_Full:
++		case ETHTOOL_LINK_MODE_100baseT_Full_BIT:
+ 			if (port_eee_cur_cfg.capability & FAL_PHY_EEE_100BASE_T) {
+ 				port_eee_cfg.advertisement |= FAL_PHY_EEE_100BASE_T;
+ 				break;
+@@ -327,7 +324,7 @@ static int32_t nss_dp_set_eee(struct net_device *netdev, struct ethtool_eee *eee
+ 			netdev_dbg(netdev, "Advertised value 100baseT_Full is not supported\n");
+ 			return -EIO;
+ 
+-		case ADVERTISED_1000baseT_Full:
++		case ETHTOOL_LINK_MODE_1000baseT_Full_BIT:
+ 			if (port_eee_cur_cfg.capability & FAL_PHY_EEE_1000BASE_T) {
+ 				port_eee_cfg.advertisement |= FAL_PHY_EEE_1000BASE_T;
+ 				break;
+@@ -336,16 +333,22 @@ static int32_t nss_dp_set_eee(struct net_device *netdev, struct ethtool_eee *eee
+ 			netdev_dbg(netdev, "Advertised value 1000baseT_Full is not supported\n");
+ 			return -EIO;
+ 
+-		case ADVERTISED_2500baseX_Full:
++		case ETHTOOL_LINK_MODE_2500baseT_Full_BIT:
+ 			if (port_eee_cur_cfg.capability & FAL_PHY_EEE_2500BASE_T) {
+ 				port_eee_cfg.advertisement |= FAL_PHY_EEE_2500BASE_T;
+ 				break;
+ 			}
+ 
+-			netdev_dbg(netdev, "Advertised value 2500baseX_Full is not supported\n");
++			netdev_dbg(netdev, "Advertised value 2500baseT_Full is not supported\n");
+ 			return -EIO;
+ 
+-		case ADVERTISED_10000baseT_Full:
++		case ETHTOOL_LINK_MODE_5000baseT_Full_BIT:
++			if (!(port_eee_cur_cfg.capability & FAL_PHY_EEE_5000BASE_T))
++				return -EOPNOTSUPP;
++			port_eee_cfg.advertisement |= FAL_PHY_EEE_5000BASE_T;
++			break;
++
++		case ETHTOOL_LINK_MODE_10000baseT_Full_BIT:
+ 			if (port_eee_cur_cfg.capability & FAL_PHY_EEE_10000BASE_T) {
+ 				port_eee_cfg.advertisement |= FAL_PHY_EEE_10000BASE_T;
+ 				break;
+@@ -358,8 +361,6 @@ static int32_t nss_dp_set_eee(struct net_device *netdev, struct ethtool_eee *eee
+ 			netdev_dbg(netdev, "Advertised value is not supported\n");
+ 			return -EIO;
+ 		}
+-
+-		eee->advertised &= (~(1 << (pos - 1)));
+ 	}
+ 
+ 	port_eee_cfg.lpi_tx_enable = eee->tx_lpi_enabled;
+diff --git a/nss_dp_main.c b/nss_dp_main.c
+index 2987fc3..6d53c9a 100644
+--- a/nss_dp_main.c
++++ b/nss_dp_main.c
+@@ -18,6 +18,8 @@
+ 
+ #include <linux/kernel.h>
+ #include <linux/module.h>
++#include <net/hotdata.h>
++#include <net/rps.h>
+ #include <linux/version.h>
+ #include <linux/of.h>
+ #include <linux/of_net.h>
+@@ -522,14 +524,14 @@ static int nss_dp_rx_flow_steer(struct net_device *netdev, const struct sk_buff
+ 	rxflow = &flow_table->flows[hash & flow_table->mask];
+ 	rxcpu = (uint32_t)rxflow->cpu;
+ 
+-	sock_flow_table = rcu_dereference(rps_sock_flow_table);
++	sock_flow_table = rcu_dereference(net_hotdata.rps_sock_flow_table);
+ 	if (!sock_flow_table) {
+ 		netdev_dbg(netdev, "Global RPS flow table not found\n");
+ 		return -EINVAL;
+ 	}
+ 
+ 	rfscpu = sock_flow_table->ents[hash & sock_flow_table->mask];
+-	rfscpu &= rps_cpu_mask;
++	rfscpu &= net_hotdata.rps_cpu_mask;
+ 
+ 	if (rxcpu == rfscpu)
+ 		return 0;
+@@ -784,49 +786,15 @@ static int32_t nss_dp_of_get_pdata(struct device_node *np,
+  */
+ static struct mii_bus *nss_dp_mdio_attach(struct platform_device *pdev)
+ {
+-	struct device_node *mdio_node;
+-	struct platform_device *mdio_plat;
+-#if (LINUX_VERSION_CODE < KERNEL_VERSION(6,1,0))
+-	struct ipq40xx_mdio_data *mdio_data;
+-#endif
+-
+-	/*
+-	 * Find mii_bus using "mdio-bus" handle.
+-	 */
+-	mdio_node = of_parse_phandle(pdev->dev.of_node, "mdio-bus", 0);
+-	if (mdio_node) {
+-		return of_mdio_find_bus(mdio_node);
+-	}
+-
+-	mdio_node = of_find_compatible_node(NULL, NULL, "qcom,qca-mdio");
+-	if (!mdio_node) {
+-		mdio_node = of_find_compatible_node(NULL, NULL,
+-							"qcom,ipq40xx-mdio");
+-		if (!mdio_node) {
+-			dev_err(&pdev->dev, "cannot find mdio node by phandle\n");
+-			return NULL;
+-		}
+-	}
++	struct device_node *node;
++	struct mii_bus *bus;
+ 
+-	mdio_plat = of_find_device_by_node(mdio_node);
+-	if (!mdio_plat) {
+-		dev_err(&pdev->dev, "cannot find platform device from mdio node\n");
+-		of_node_put(mdio_node);
++	node = of_parse_phandle(pdev->dev.of_node, "mdio-bus", 0);
++	if (!node)
+ 		return NULL;
+-	}
+-
+-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,1,0))
+-	return dev_get_drvdata(&mdio_plat->dev);
+-#else
+-	mdio_data = dev_get_drvdata(&mdio_plat->dev);
+-	if (!mdio_data) {
+-		dev_err(&pdev->dev, "cannot get mii bus reference from device data\n");
+-		of_node_put(mdio_node);
+-		return NULL;
+-	}
+-
+-	return mdio_data->mii_bus;
+-#endif
++	bus = of_mdio_find_bus(node);
++	of_node_put(node);
++	return bus;
+ }
+ 
+ #ifdef CONFIG_NET_SWITCHDEV
+@@ -887,7 +855,7 @@ static int32_t nss_dp_probe(struct platform_device *pdev)
+ 	struct device_node *np = pdev->dev.of_node;
+ 	struct nss_gmac_hal_platform_data gmac_hal_pdata;
+ 	int32_t ret = 0;
+-	uint8_t phy_id[MII_BUS_ID_SIZE + 3];
++	char phy_id[MII_BUS_ID_SIZE + 3];
+ #if defined(NSS_DP_PPE_SUPPORT)
+ 	uint32_t vsi_id;
+ 	fal_port_t port_id;
+@@ -928,6 +896,20 @@ static int32_t nss_dp_probe(struct platform_device *pdev)
+ 		goto fail;
+ 	}
+ 
++	/* Bind the WAN name to its hardware port even if a PHY defers. */
++	if (of_machine_is_compatible("spectrum,sbe1v1k")) {
++		const char *name;
++
++		switch (dp_priv->macid) {
++		case 6: name = "eth0"; break;
++		case 5: name = "eth1"; break;
++		case 3: name = "eth2"; break;
++		case 4: name = "eth3"; break;
++		default: goto fail;
++		}
++		strscpy(netdev->name, name, IFNAMSIZ);
++	}
++
+ 	/* Use data plane ops as per the configured SoC */
+ 	dp_priv->data_plane_ops = nss_dp_hal_get_data_plane_ops();
+ 	if (!dp_priv->data_plane_ops) {
+@@ -959,31 +941,35 @@ static int32_t nss_dp_probe(struct platform_device *pdev)
+ 		goto fail;
+ 	}
+ 
+-	if (dp_priv->data_plane_ops->init(dp_priv->dpc)) {
+-		netdev_dbg(netdev, "Data plane init failed\n");
+-		goto data_plane_init_fail;
+-	}
+-
+-	dp_priv->drv_flags |= NSS_DP_PRIV_FLAG(INIT_DONE);
+-
++	/* Resolve the PHY before EDMA attaches shared NAPI to this netdev. */
+ 	if (dp_priv->link_poll) {
+ 		dp_priv->miibus = nss_dp_mdio_attach(pdev);
+ 		if (!dp_priv->miibus) {
+-			netdev_dbg(netdev, "failed to find miibus\n");
+-			goto phy_setup_fail;
++			ret = -EPROBE_DEFER;
++			goto data_plane_init_fail;
+ 		}
+-		snprintf(phy_id, MII_BUS_ID_SIZE + 3, PHY_ID_FMT,
+-				dp_priv->miibus->id, dp_priv->phy_mdio_addr);
+-
++		snprintf(phy_id, sizeof(phy_id), PHY_ID_FMT,
++			 dp_priv->miibus->id, dp_priv->phy_mdio_addr);
+ 		dp_priv->phydev = phy_connect(netdev, phy_id,
+-				&nss_dp_adjust_link,
+-				dp_priv->phy_mii_type);
++					      &nss_dp_adjust_link, dp_priv->phy_mii_type);
++		put_device(&dp_priv->miibus->dev);
+ 		if (IS_ERR(dp_priv->phydev)) {
+-			netdev_dbg(netdev, "failed to connect to phy device\n");
+-			goto phy_setup_fail;
++			ret = PTR_ERR(dp_priv->phydev);
++			dp_priv->phydev = NULL;
++			if (ret == -ENODEV)
++				ret = -EPROBE_DEFER;
++			goto data_plane_init_fail;
+ 		}
+ 	}
+ 
++	if (dp_priv->data_plane_ops->init(dp_priv->dpc)) {
++		netdev_dbg(netdev, "Data plane init failed\n");
++		goto data_plane_init_fail;
++	}
++
++	dp_priv->drv_flags |= NSS_DP_PRIV_FLAG(INIT_DONE);
++
++
+ #if defined(NSS_DP_PPE_SUPPORT)
+ 	/* Get port's default VSI */
+ 	port_id = dp_priv->macid;
+@@ -1014,6 +1000,7 @@ static int32_t nss_dp_probe(struct platform_device *pdev)
+ 	}
+ 
+ 	dp_global_ctx.nss_dp[nss_dp_get_idx_from_macid(dp_priv->macid)] = dp_priv;
++	platform_set_drvdata(pdev, dp_priv);
+ 	dp_global_ctx.slowproto_acl_bm = 0;
+ 
+ 	netdev_dbg(netdev, "Init NSS DP GMAC%d (base = 0x%lx)\n", dp_priv->macid, netdev->base_addr);
+@@ -1047,10 +1034,14 @@ static int32_t nss_dp_probe(struct platform_device *pdev)
+ phy_setup_fail:
+ 	dp_priv->data_plane_ops->deinit(dp_priv->dpc);
+ data_plane_init_fail:
++	if (dp_priv->phydev)
++		phy_disconnect(dp_priv->phydev);
+ 	dp_priv->gmac_hal_ops->exit(dp_priv->gmac_hal_ctx);
+ fail:
++	if (dp_priv->dpc)
++		dp_priv->dpc->dev = NULL;
+ 	free_netdev(netdev);
+-	return -EFAULT;
++	return ret < 0 ? ret : -EFAULT;
+ }
+ 
+ /*
+@@ -1060,38 +1051,24 @@ fail:
+  * Note: We only remove the physical ports here. Virtual
+  * port devices are removed explicitly by the VP module.
+  */
+-static int nss_dp_remove(struct platform_device *pdev)
++static void nss_dp_remove(struct platform_device *pdev)
+ {
+-	uint32_t i;
+-	struct nss_dp_dev *dp_priv;
+-	struct nss_gmac_hal_ops *hal_ops;
+-	struct nss_dp_data_plane_ops *dp_ops;
+-
+-	for (i = 0; i < NSS_DP_HAL_MAX_PORTS; i++) {
+-		dp_priv = dp_global_ctx.nss_dp[i];
+-		if (!dp_priv)
+-			continue;
+-
+-		dp_ops = dp_priv->data_plane_ops;
+-		hal_ops = dp_priv->gmac_hal_ops;
+-
+-		if (dp_priv->phydev)
+-			phy_disconnect(dp_priv->phydev);
++	struct nss_dp_dev *dp_priv = platform_get_drvdata(pdev);
+ 
++	if (!dp_priv)
++		return;
++	platform_set_drvdata(pdev, NULL);
++	unregister_netdev(dp_priv->netdev);
++	if (dp_priv->phydev)
++		phy_disconnect(dp_priv->phydev);
+ #if defined(NSS_DP_PPE_SUPPORT)
+-		/*
+-		 * Unassign the port's VSI.
+-		 */
+-		fal_port_vsi_set(0, dp_priv->macid, 0xFFFF);
++	fal_port_vsi_set(0, dp_priv->macid, 0xFFFF);
+ #endif
+-		hal_ops->exit(dp_priv->gmac_hal_ctx);
+-		dp_ops->deinit(dp_priv->dpc);
+-		unregister_netdev(dp_priv->netdev);
+-		free_netdev(dp_priv->netdev);
+-		dp_global_ctx.nss_dp[i] = NULL;
+-	}
+-
+-	return 0;
++	dp_global_ctx.nss_dp[nss_dp_get_idx_from_macid(dp_priv->macid)] = NULL;
++	dp_priv->data_plane_ops->deinit(dp_priv->dpc);
++	dp_priv->gmac_hal_ops->exit(dp_priv->gmac_hal_ctx);
++	dp_priv->dpc->dev = NULL;
++	free_netdev(dp_priv->netdev);
+ }
+ 
+ static struct of_device_id nss_dp_dt_ids[] = {
+diff --git a/nss_dp_vp_main.c b/nss_dp_vp_main.c
+index 8b0ab93..4340d71 100644
+--- a/nss_dp_vp_main.c
++++ b/nss_dp_vp_main.c
+@@ -166,6 +166,8 @@ struct net_device *nss_dp_vp_init(void)
+ data_plane_open_fail:
+ 	dp_priv->data_plane_ops->deinit(dp_priv->dpc);
+ fail:
++	if (dp_priv->dpc)
++		dp_priv->dpc->dev = NULL;
+ 	free_netdev(netdev);
+ 	return NULL;
+ }
+@@ -177,7 +179,19 @@ EXPORT_SYMBOL(nss_dp_vp_init);
+  */
+ bool nss_dp_vp_deinit(struct net_device *netdev)
+ {
++	struct nss_dp_dev *dp_priv;
++	u32 idx = nss_dp_get_idx_from_macid(NSS_DP_VP_MAC_ID);
++
++	if (!netdev)
++		return false;
++	dp_priv = netdev_priv(netdev);
++	if (dp_global_ctx.nss_dp[idx] != dp_priv)
++		return false;
++	dp_global_ctx.nss_dp[idx] = NULL;
++	dp_priv->data_plane_ops->close(dp_priv->dpc);
++	dp_priv->data_plane_ops->deinit(dp_priv->dpc);
++	dp_priv->dpc->dev = NULL;
+ 	free_netdev(netdev);
+-	return NULL;
++	return true;
+ }
+ EXPORT_SYMBOL(nss_dp_vp_deinit);

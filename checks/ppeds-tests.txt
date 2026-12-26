@@ -1,0 +1,8 @@
+PASS DMA32 aperture boundary, zero address and ring cardinality
+PASS RXFILL 1023-credit wrap, partial allocation, invalid DMA, exact stop reclamation
+PASS TXCMPL 64-bit RX cookies, wrap, budget, invalid index
+PASS four doorbells, stale and invalid cursor rejection, 4 wraps, stop gate
+PASS qca-nss-ppe keeps all 15 legacy exports, adds 6 ppe_ds_wlan_get_queue, ppe_ds_wlan_is_stopped, ppe_ds_wlan_refill_ready, ppe_ds_wlan_set_buffer_geometry, ppe_ds_wlan_set_poll_mode, ppe_ds_wlan_sync
+PASS qca-nss-dp keeps all 15 legacy exports, adds 4 nss_dp_ppeds_can_free, nss_dp_ppeds_node_id, nss_dp_ppeds_refill_ready, nss_dp_ppeds_set_buffer_size
+PASS qca-nss-ppe-ds.ko depends=qca-nss-ppe-vp,qca-nss-dp,qca-nss-ppe vermagic=6.12.122 SMP mod_unload aarch64
+PASS qca-nss-dp.ko depends=qca-ssdk,qca-nss-ppe vermagic=6.12.122 SMP mod_unload aarch64

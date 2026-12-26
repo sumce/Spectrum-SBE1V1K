@@ -1,0 +1,1038 @@
+diff --git a/Makefile b/Makefile
+index a46fac5..7821c7a 100644
+--- a/Makefile
++++ b/Makefile
+@@ -4,9 +4,9 @@
+ 
+ KERNELVERSION := $(word 1, $(subst ., ,$(KERNELVERSION))).$(word 2, $(subst ., ,$(KERNELVERSION)))
+ SFE_BASE_OBJS := sfe.o sfe_init.o
+-SFE_IPV4_OBJS := sfe_ipv4.o sfe_ipv4_udp.o sfe_ipv4_tcp.o sfe_ipv4_icmp.o sfe_ipv4_pppoe_br.o sfe_ipv4_multicast.o
+-SFE_IPV6_OBJS := sfe_ipv6.o sfe_ipv6_udp.o sfe_ipv6_tcp.o sfe_ipv6_icmp.o sfe_ipv6_pppoe_br.o sfe_ipv6_multicast.o sfe_ipv6_etherip.o sfe_ipv6_frag.o
+-SFE_PPPOE_OBJS := sfe_pppoe.o sfe_pppoe_mgr.o
++SFE_IPV4_OBJS := sfe_ipv4.o sfe_ipv4_udp.o sfe_ipv4_tcp.o sfe_ipv4_icmp.o sfe_ipv4_multicast.o
++SFE_IPV6_OBJS := sfe_ipv6.o sfe_ipv6_udp.o sfe_ipv6_tcp.o sfe_ipv6_icmp.o sfe_ipv6_multicast.o sfe_ipv6_etherip.o sfe_ipv6_frag.o
++SFE_PPPOE_OBJS := sfe_pppoe.o
+ ifndef SFE_256M_PROFILE
+ ifndef SFE_16M_PROFILE
+ SFE_IPV4_OBJS += sfe_ipv4_tun6rd.o sfe_ipv4_esp.o
+diff --git a/sfe.c b/sfe.c
+index b59e701..55a2cef 100644
+--- a/sfe.c
++++ b/sfe.c
+@@ -37,7 +37,6 @@
+ #include "sfe_api.h"
+ #include "sfe.h"
+ #include "sfe_pppoe.h"
+-#include "sfe_pppoe_mgr.h"
+ #include "sfe_vlan.h"
+ #include "sfe_trustsec.h"
+ #include "sfe_ipv4.h"
+@@ -189,10 +188,10 @@ inline bool sfe_dev_is_layer_3_interface(struct net_device *dev, bool check_v4)
+ 
+ 		/*
+ 		 * Does it have an IPv4 address?  If it doesn't then it
+-		 * could be map-t, dslite or tun6rd interface, otherwise we
++		 * could be a dslite or tun6rd interface, otherwise we
+ 		 * can't do anything interesting here!
+ 		 */
+-		if (likely(in4_dev->ifa_list || (dev->priv_flags_ext & IFF_EXT_MAPT)
++		if (likely(in4_dev->ifa_list
+ 					     || (dev->rtnl_link_ops
+ 					     && (!strcmp(dev->rtnl_link_ops->kind, "ip6tnl")
+ 					     || !strcmp(dev->rtnl_link_ops->kind, "sit"))))) {
+@@ -210,10 +209,9 @@ inline bool sfe_dev_is_layer_3_interface(struct net_device *dev, bool check_v4)
+ 	}
+ 
+ 	/*
+-	 * Does it have an IPv6 address?  If it doesn't then it could be MAP-T interface,
+-	 * else we can't do anything interesting here!
++	 * Require an IPv6 address on this interface.
+ 	 */
+-	if (likely(!list_empty(&in6_dev->addr_list) || (dev->priv_flags_ext & IFF_EXT_MAPT))) {
++	if (likely(!list_empty(&in6_dev->addr_list))) {
+ 		return true;
+ 	}
+ 
+@@ -244,17 +242,17 @@ static bool sfe_routed_dev_allow(struct net_device *dev, bool is_routed,  bool c
+ 	}
+ 
+ #ifdef SFE_GRE_TUN_ENABLE
+-	if (netif_is_gretap(dev) || netif_is_gre(dev)) {
++	if (netif_is_gretap(dev) || (dev->rtnl_link_ops && !strcmp(dev->rtnl_link_ops->kind, "gre"))) {
+ 		return true;
+ 	}
+ 
+-	if (netif_is_ip6gre(dev) || netif_is_ip6gretap(dev)) {
++	if ((dev->rtnl_link_ops && !strcmp(dev->rtnl_link_ops->kind, "ip6gre")) || netif_is_ip6gretap(dev)) {
+ 		return true;
+ 	}
+ #endif
+ 
+ #ifdef SFE_L2TPV3_ENABLED
+-	if (dev->priv_flags_ext & (IFF_EXT_ETH_L2TPV3)) {
++	if (dev->rtnl_link_ops && !strcmp(dev->rtnl_link_ops->kind, "l2tpeth")) {
+ 		return true;
+ 	}
+ #endif
+@@ -280,17 +278,17 @@ bool sfe_dev_has_hw_csum(struct net_device *dev)
+ 	}
+ 
+ #ifdef SFE_GRE_TUN_ENABLE
+-	if (netif_is_gre(dev) || netif_is_gretap(dev)) {
++	if ((dev->rtnl_link_ops && !strcmp(dev->rtnl_link_ops->kind, "gre")) || netif_is_gretap(dev)) {
+ 		return false;
+ 	}
+ 
+-	if (netif_is_ip6gre(dev) || netif_is_ip6gretap(dev)) {
++	if ((dev->rtnl_link_ops && !strcmp(dev->rtnl_link_ops->kind, "ip6gre")) || netif_is_ip6gretap(dev)) {
+ 		return false;
+ 	}
+ #endif
+ 
+ #ifdef SFE_L2TPV3_ENABLED
+-	if (dev->priv_flags_ext & (IFF_EXT_ETH_L2TPV3)) {
++	if (dev->rtnl_link_ops && !strcmp(dev->rtnl_link_ops->kind, "l2tpeth")) {
+ 		return false;
+ 	}
+ #endif
+@@ -751,33 +749,13 @@ static bool sfe_recv_parse_l2(struct net_device *dev, struct sk_buff *skb, struc
+ 		return false;
+ 	}
+ 
+-	/*
+-	 * Parse only trustsec packets
++	/* These encapsulations require QSDK-only session or metadata APIs.
++	 * Leave the unmodified frame with Linux, undoing any VLAN parse.
+ 	 */
+-	if (htons(ETH_P_TRSEC) == skb->protocol) {
+-		if (!sfe_trustsec_check_and_parse_sgt(skb, l2_info)) {
+-
+-			/*
+-			 * For exception from trustsec return from here without modifying the skb->data
+-			 * This includes non-IPv4/v6 cases also.
+-			 */
+-			return false;
+-		}
+-	}
+-
+-	/*
+-	 * Parse only PPPoE session packets
+-	 */
+-	if (htons(ETH_P_PPP_SES) == skb->protocol) {
+-		if (!sfe_pppoe_parse_hdr(skb, l2_info)) {
++	if (skb->protocol == htons(ETH_P_TRSEC) ||
++	    skb->protocol == htons(ETH_P_PPP_SES))
++		return false;
+ 
+-			/*
+-			 * For exception from PPPoE return from here without modifying the skb->data
+-			 * This includes non-IPv4/v6 cases also
+-			 */
+-			return false;
+-		}
+-	}
+ 	return true;
+ }
+ 
+@@ -798,11 +776,6 @@ void sfe_recv_undo_parse_l2(struct net_device *dev, struct sk_buff *skb, struct
+ 	 */
+ 	sfe_pppoe_undo_parse(skb, l2_info);
+ 
+-	/*
+-	 * Trustsec undo
+-	 */
+-	sfe_trustsec_undo_parse(skb, l2_info);
+-
+ 	/*
+ 	 * VLAN undo
+ 	 */
+@@ -2140,8 +2113,7 @@ sfe_l2_parse:
+ 
+ 	/*
+ 	 * Protocol in l2_info is expected to be in host byte order.
+-	 * PPPoE is doing it in the sfe_pppoe_parse_hdr()
+-	 */
++		 */
+ 	if (likely(l2_info.protocol == ETH_P_IP)) {
+ 		ret = sfe_ipv4_recv(dev, skb, &l2_info, false);
+ 		if (unlikely(!ret)) {
+@@ -2592,7 +2564,6 @@ int sfe_init_if(void)
+ 		goto exit2;
+ 	}
+ 
+-	sfe_pppoe_mgr_init();
+ 
+ 	/*
+ 	 * Enable RFS by default
+@@ -2631,7 +2602,6 @@ void sfe_exit_if(void)
+ 	 */
+ 	RCU_INIT_POINTER(athrs_fast_nat_recv, NULL);
+ 
+-	sfe_pppoe_mgr_exit();
+ 
+ 	/*
+ 	 * Wait for all callbacks to complete.
+diff --git a/sfe.h b/sfe.h
+index ae25677..24eb663 100644
+--- a/sfe.h
++++ b/sfe.h
+@@ -21,6 +21,23 @@
+ #ifndef __SFE_H
+ #define __SFE_H
+ 
++/* EtherIP uses IANA protocol number 97. */
++#ifndef IPPROTO_ETHERIP
++#define IPPROTO_ETHERIP 97
++#endif
++
++/* Linux 6.12 has no vendor raw Tx path. Decline it before it takes
++ * ownership, so the caller submits exactly once via dev_queue_xmit().
++ */
++static inline bool sfe_no_fast_xmit(struct sk_buff *skb, struct net_device *dev,
++				   netdev_features_t features)
++{
++	return false;
++}
++
++#define dev_fast_xmit(skb, dev, features) sfe_no_fast_xmit(skb, dev, features)
++#define dev_fast_xmit_qdisc(skb, dev, top) false
++
+ /*
+  * Maximum number of accelerated IPv4 or IPv6 connections
+  */
+diff --git a/sfe_ipv4.c b/sfe_ipv4.c
+index b8b8b01..9c721ae 100644
+--- a/sfe_ipv4.c
++++ b/sfe_ipv4.c
+@@ -49,7 +49,6 @@
+ #include "sfe_ipv4_icmp.h"
+ #include "sfe_ipv4_multicast.h"
+ #include "sfe_pppoe.h"
+-#include "sfe_pppoe_mgr.h"
+ #include "sfe_ipv4_pppoe_br.h"
+ #include "sfe_ipv4_gre.h"
+ #include "sfe_ipv4_tun6rd.h"
+@@ -1143,16 +1142,6 @@ int sfe_ipv4_recv(struct net_device *dev, struct sk_buff *skb, struct sfe_l2_inf
+ 		sync_on_find = true;
+ 	}
+ 
+-	/*
+-	 * Handle PPPoE bridge packets using 3-tuple acceleration if SFE_PPPOE_BR_ACCEL_MODE_EN_3T
+-	 */
+-	if (unlikely(sfe_l2_parse_flag_check(l2_info, SFE_L2_PARSE_FLAGS_PPPOE_INGRESS)) &&
+-	    unlikely(sfe_pppoe_get_br_accel_mode() == SFE_PPPOE_BR_ACCEL_MODE_EN_3T)) {
+-		struct ethhdr *eth = eth_hdr(skb);
+-		if (!sfe_pppoe_mgr_find_session(l2_info->pppoe_session_id, eth->h_source)) {
+-			return sfe_ipv4_recv_pppoe_bridge(si, skb, dev, len, iph, ihl, l2_info);
+-		}
+-	}
+ 
+ 	protocol = iph->protocol;
+ 	if (IPPROTO_UDP == protocol) {
+@@ -1820,6 +1809,16 @@ int sfe_ipv4_create_mc_rule(struct sfe_ipv4_mc_rule_create_msg *msg)
+ 	int idx;
+ 	u32 flow_sawf_tag;
+ 
++	if (msg->if_cnt > ARRAY_SIZE(msg->if_rule))
++		return -EINVAL;
++
++	if (msg->valid_flags & SFE_RULE_CREATE_PPPOE_DECAP_VALID)
++		return -EOPNOTSUPP;
++	for (idx = 0; idx < msg->if_cnt; idx++) {
++		if (msg->if_rule[idx].valid_flags & SFE_RULE_CREATE_PPPOE_ENCAP_VALID)
++			return -EOPNOTSUPP;
++	}
++
+ 	if (IPPROTO_UDP != tuple->protocol) {
+ 		this_cpu_inc(si->stats_pcpu->connection_create_failures64);
+ 		return -EINVAL;
+@@ -2139,6 +2138,11 @@ void sfe_ipv4_destroy_mc_rule(struct sfe_ipv4_mc_rule_destroy_msg *msg)
+  */
+ int sfe_ipv4_create_rule(struct sfe_ipv4_rule_create_msg *msg)
+ {
++	if (msg->valid_flags & (SFE_RULE_CREATE_TRUSTSEC_VALID |
++				SFE_RULE_CREATE_PPPOE_DECAP_VALID |
++				SFE_RULE_CREATE_PPPOE_ENCAP_VALID))
++		return -EOPNOTSUPP;
++
+ 	struct sfe_ipv4 *si = &__si;
+ 	struct sfe_ipv4_connection *c, *c_old;
+ 	struct sfe_ipv4_connection_match *original_cm;
+diff --git a/sfe_ipv4_esp.c b/sfe_ipv4_esp.c
+index 713ee68..9bef720 100644
+--- a/sfe_ipv4_esp.c
++++ b/sfe_ipv4_esp.c
+@@ -336,10 +336,6 @@ int sfe_ipv4_recv_esp(struct sfe_ipv4 *si, struct sk_buff *skb, struct net_devic
+ 		return 1;
+ 	}
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	dev_queue_xmit(skb);
+ 	return 1;
+diff --git a/sfe_ipv4_gre.c b/sfe_ipv4_gre.c
+index 4e5c6bc..2122c8e 100644
+--- a/sfe_ipv4_gre.c
++++ b/sfe_ipv4_gre.c
+@@ -283,7 +283,7 @@ int sfe_ipv4_recv_gre(struct sfe_ipv4 *si, struct sk_buff *skb, struct net_devic
+ 		skb_reset_network_header(skb);
+ 		skb_pull(skb, ihl);
+ 		skb_reset_transport_header(skb);
+-		skb->fast_forwarded = 1;
++
+ 
+ 		ret = ipprot->handler(skb);
+ 		if (ret) {
+@@ -376,12 +376,6 @@ int sfe_ipv4_recv_gre(struct sfe_ipv4 *si, struct sk_buff *skb, struct net_devic
+ 		this_cpu_inc(si->stats_pcpu->pppoe_encap_packets_forwarded64);
+ 	}
+ 
+-	/*
+-	 * For trustsec flows, add trustsec header before L2 header is added.
+-	 */
+-	if (unlikely(cm->flags & SFE_IPV4_CONNECTION_MATCH_FLAG_INSERT_EGRESS_TRUSTSEC_SGT)) {
+-		sfe_trustsec_add_sgt(skb, &cm->egress_trustsec_hdr);
+-	}
+ 
+ 	/*
+ 	 * Check to see if we need to add VLAN tags
+@@ -426,10 +420,6 @@ int sfe_ipv4_recv_gre(struct sfe_ipv4 *si, struct sk_buff *skb, struct net_devic
+ 	 */
+ 	prefetch(skb_shinfo(skb));
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	/*
+ 	 * Send the packet on its way.
+diff --git a/sfe_ipv4_l2tpv3.c b/sfe_ipv4_l2tpv3.c
+index 18fe192..d147f1d 100644
+--- a/sfe_ipv4_l2tpv3.c
++++ b/sfe_ipv4_l2tpv3.c
+@@ -235,7 +235,7 @@ int sfe_ipv4_recv_l2tpv3(struct sfe_ipv4 *si, struct sk_buff *skb, struct net_de
+ 		skb_reset_network_header(skb);
+ 		skb_pull(skb, ihl);
+ 		skb_reset_transport_header(skb);
+-		skb->fast_forwarded = 1;
++
+ 
+ 		ret = ipprot->handler(skb);
+ 		if (ret) {
+@@ -328,12 +328,6 @@ int sfe_ipv4_recv_l2tpv3(struct sfe_ipv4 *si, struct sk_buff *skb, struct net_de
+ 		this_cpu_inc(si->stats_pcpu->pppoe_encap_packets_forwarded64);
+ 	}
+ 
+-	/*
+-	 * For trustsec flows, add trustsec header before L2 header is added.
+-	 */
+-	if (unlikely(cm->flags & SFE_IPV4_CONNECTION_MATCH_FLAG_INSERT_EGRESS_TRUSTSEC_SGT)) {
+-		sfe_trustsec_add_sgt(skb, &cm->egress_trustsec_hdr);
+-	}
+ 
+ 	/*
+ 	 * Check to see if we need to add VLAN tags
+@@ -378,10 +372,6 @@ int sfe_ipv4_recv_l2tpv3(struct sfe_ipv4 *si, struct sk_buff *skb, struct net_de
+ 	 */
+ 	prefetch(skb_shinfo(skb));
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	/*
+ 	 * Send the packet on its way.
+diff --git a/sfe_ipv4_multicast.c b/sfe_ipv4_multicast.c
+index f29ecda..7a80ed3 100644
+--- a/sfe_ipv4_multicast.c
++++ b/sfe_ipv4_multicast.c
+@@ -190,10 +190,6 @@ int sfe_ipv4_forward_multicast(struct sfe_ipv4 *si, struct sk_buff *skb, unsigne
+ 	 */
+ 	prefetch(skb_shinfo(skb));
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	/*
+ 	 * Send the packet on its way.
+diff --git a/sfe_ipv4_pppoe_br.c b/sfe_ipv4_pppoe_br.c
+index 6be64e7..7120b11 100644
+--- a/sfe_ipv4_pppoe_br.c
++++ b/sfe_ipv4_pppoe_br.c
+@@ -127,12 +127,6 @@ int sfe_ipv4_recv_pppoe_bridge(struct sfe_ipv4 *si, struct sk_buff *skb, struct
+ 	xmit_dev = cm->xmit_dev;
+ 	skb->dev = xmit_dev;
+ 
+-	/*
+-	 * For trustsec flows, add trustsec header before L2 header is added.
+-	 */
+-	if (unlikely(cm->flags & SFE_IPV4_CONNECTION_MATCH_FLAG_INSERT_EGRESS_TRUSTSEC_SGT)) {
+-		sfe_trustsec_add_sgt(skb, &cm->egress_trustsec_hdr);
+-	}
+ 
+ 	/*
+ 	 * Check to see if we need to add VLAN tags
+@@ -218,10 +212,6 @@ int sfe_ipv4_recv_pppoe_bridge(struct sfe_ipv4 *si, struct sk_buff *skb, struct
+ 		return 1;
+ 	}
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	/*
+ 	 * Send the packet on its way.
+diff --git a/sfe_ipv4_tcp.c b/sfe_ipv4_tcp.c
+index 3b1b8b5..b7452c0 100644
+--- a/sfe_ipv4_tcp.c
++++ b/sfe_ipv4_tcp.c
+@@ -799,12 +799,6 @@ int sfe_ipv4_recv_tcp(struct sfe_ipv4 *si, struct sk_buff *skb, struct net_devic
+ 	xmit_dev = cm->xmit_dev;
+ 	skb->dev = xmit_dev;
+ 
+-	/*
+-	 * For trustsec flows, add trustsec header before L2 header is added.
+-	 */
+-	if (unlikely(cm->flags & SFE_IPV4_CONNECTION_MATCH_FLAG_INSERT_EGRESS_TRUSTSEC_SGT)) {
+-		sfe_trustsec_add_sgt(skb, &cm->egress_trustsec_hdr);
+-	}
+ 
+ 	/*
+ 	 * Check to see if we need to add VLAN tags
+@@ -903,10 +897,6 @@ int sfe_ipv4_recv_tcp(struct sfe_ipv4 *si, struct sk_buff *skb, struct net_devic
+ 	 */
+ 	prefetch(skb_shinfo(skb));
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	/*
+ 	 * check if fast qdisc xmit is enabled and send the packet on its way.
+diff --git a/sfe_ipv4_tun6rd.c b/sfe_ipv4_tun6rd.c
+index 15cabc5..90753a0 100644
+--- a/sfe_ipv4_tun6rd.c
++++ b/sfe_ipv4_tun6rd.c
+@@ -216,12 +216,6 @@ int sfe_ipv4_recv_tun6rd(struct sfe_ipv4 *si, struct sk_buff *skb, struct net_de
+ 
+ 	skb->dev = cm->xmit_dev;
+ 
+-	/*
+-	 * For trustsec flows, add trustsec header before L2 header is added.
+-	 */
+-	if (unlikely(cm->flags & SFE_IPV4_CONNECTION_MATCH_FLAG_INSERT_EGRESS_TRUSTSEC_SGT)) {
+-		sfe_trustsec_add_sgt(skb, &cm->egress_trustsec_hdr);
+-	}
+ 
+ 	/*
+ 	 * Check to see if we need to add VLAN tags
+@@ -282,7 +276,7 @@ int sfe_ipv4_recv_tun6rd(struct sfe_ipv4 *si, struct sk_buff *skb, struct net_de
+ 	/*
+ 	 * Mark that this packet has been fast forwarded and send it on its way.
+ 	 */
+-	skb->fast_forwarded = 1;
++
+ 	dev_queue_xmit(skb);
+ 
+ 	return 1;
+diff --git a/sfe_ipv4_udp.c b/sfe_ipv4_udp.c
+index 067a63c..b57ffa5 100644
+--- a/sfe_ipv4_udp.c
++++ b/sfe_ipv4_udp.c
+@@ -623,12 +623,6 @@ int sfe_ipv4_recv_udp(struct sfe_ipv4 *si, struct sk_buff *skb, struct net_devic
+ 	xmit_dev = cm->xmit_dev;
+ 	skb->dev = xmit_dev;
+ 
+-	/*
+-	 * For trustsec flows, add trustsec header before L2 header is added.
+-	 */
+-	if (unlikely(cm->flags & SFE_IPV4_CONNECTION_MATCH_FLAG_INSERT_EGRESS_TRUSTSEC_SGT)) {
+-		sfe_trustsec_add_sgt(skb, &cm->egress_trustsec_hdr);
+-	}
+ 
+ 	/*
+ 	 * Check to see if we need to add VLAN tags
+@@ -718,10 +712,6 @@ int sfe_ipv4_recv_udp(struct sfe_ipv4 *si, struct sk_buff *skb, struct net_devic
+ 	 */
+ 	prefetch(skb_shinfo(skb));
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	/*
+ 	 * check if fast qdisc xmit is enabled and send the packet on its way.
+diff --git a/sfe_ipv6.c b/sfe_ipv6.c
+index 112b44f..1adecbc 100644
+--- a/sfe_ipv6.c
++++ b/sfe_ipv6.c
+@@ -48,7 +48,6 @@
+ #include "sfe_ipv6_tcp.h"
+ #include "sfe_ipv6_icmp.h"
+ #include "sfe_pppoe.h"
+-#include "sfe_pppoe_mgr.h"
+ #include "sfe_ipv6_pppoe_br.h"
+ #include "sfe_ipv6_tunipip6.h"
+ #include "sfe_ipv6_gre.h"
+@@ -1196,16 +1195,6 @@ int sfe_ipv6_recv(struct net_device *dev, struct sk_buff *skb, struct sfe_l2_inf
+ 		next_hdr = ext_hdr->next_hdr;
+ 	}
+ 
+-	/*
+-	 * Handle PPPoE bridge packets using 3-tuple acceleration if SFE_PPPOE_BR_ACCEL_MODE_EN_3T
+-	 */
+-	if (unlikely(sfe_l2_parse_flag_check(l2_info, SFE_L2_PARSE_FLAGS_PPPOE_INGRESS)) &&
+-	    unlikely(sfe_pppoe_get_br_accel_mode() == SFE_PPPOE_BR_ACCEL_MODE_EN_3T)) {
+-		struct ethhdr *eth = eth_hdr(skb);
+-		if (!sfe_pppoe_mgr_find_session(l2_info->pppoe_session_id, eth->h_source)) {
+-			return sfe_ipv6_recv_pppoe_bridge(si, skb, dev, len, iph, ihl, l2_info);
+-		}
+-	}
+ 
+ 	if (IPPROTO_UDP == next_hdr) {
+ 		return sfe_ipv6_recv_udp(si, skb, dev, len, iph, ihl, sync_on_find, l2_info, tun_outer, is_frag, fhdr);
+@@ -1841,6 +1830,16 @@ int sfe_ipv6_create_mc_rule(struct sfe_ipv6_mc_rule_create_msg *msg)
+ 	int idx;
+ 	u32 flow_sawf_tag;
+ 
++	if (msg->if_cnt > ARRAY_SIZE(msg->if_rule))
++		return -EINVAL;
++
++	if (msg->valid_flags & SFE_RULE_CREATE_PPPOE_DECAP_VALID)
++		return -EOPNOTSUPP;
++	for (idx = 0; idx < msg->if_cnt; idx++) {
++		if (msg->if_rule[idx].valid_flags & SFE_RULE_CREATE_PPPOE_ENCAP_VALID)
++			return -EOPNOTSUPP;
++	}
++
+ 	if (IPPROTO_UDP != tuple->protocol) {
+ 		this_cpu_inc(si->stats_pcpu->connection_create_failures64);
+ 		return -EINVAL;
+@@ -2151,6 +2150,11 @@ void sfe_ipv6_destroy_mc_rule(struct sfe_ipv6_mc_rule_destroy_msg *msg)
+  */
+ int sfe_ipv6_create_rule(struct sfe_ipv6_rule_create_msg *msg)
+ {
++	if (msg->valid_flags & (SFE_RULE_CREATE_TRUSTSEC_VALID |
++				SFE_RULE_CREATE_PPPOE_DECAP_VALID |
++				SFE_RULE_CREATE_PPPOE_ENCAP_VALID))
++		return -EOPNOTSUPP;
++
+ 	struct sfe_ipv6 *si = &__si6;
+ 	struct sfe_ipv6_connection *c, *old_c;
+ 	struct sfe_ipv6_connection_match *original_cm;
+diff --git a/sfe_ipv6_esp.c b/sfe_ipv6_esp.c
+index 6d2bb9d..ef2ba35 100644
+--- a/sfe_ipv6_esp.c
++++ b/sfe_ipv6_esp.c
+@@ -316,10 +316,6 @@ int sfe_ipv6_recv_esp(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_devic
+ 		return 1;
+ 	}
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	dev_queue_xmit(skb);
+ 	return 1;
+diff --git a/sfe_ipv6_etherip.c b/sfe_ipv6_etherip.c
+index 10412b9..835b442 100644
+--- a/sfe_ipv6_etherip.c
++++ b/sfe_ipv6_etherip.c
+@@ -295,10 +295,6 @@ int sfe_ipv6_recv_etherip(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_d
+ 		return 1;
+ 	}
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	dev_queue_xmit(skb);
+ 	return 1;
+diff --git a/sfe_ipv6_frag.c b/sfe_ipv6_frag.c
+index 6456a7d..f99c1ba 100644
+--- a/sfe_ipv6_frag.c
++++ b/sfe_ipv6_frag.c
+@@ -47,7 +47,6 @@
+ #include "sfe_ipv6_tcp.h"
+ #include "sfe_ipv6_icmp.h"
+ #include "sfe_pppoe.h"
+-#include "sfe_pppoe_mgr.h"
+ #include "sfe_ipv6_pppoe_br.h"
+ #include "sfe_ipv6_tunipip6.h"
+ #include "sfe_ipv6_gre.h"
+@@ -719,12 +718,6 @@ static int sfe_ipv6_frag_udp_forward(struct sfe_ipv6 *si, struct sk_buff *skb, s
+ 	xmit_dev = cm->xmit_dev;
+ 	skb->dev = xmit_dev;
+ 
+-	/*
+-	 * For trustsec flows, add trustsec header before L2 header is added.
+-	 */
+-	if (unlikely(cm->flags & SFE_IPV6_CONNECTION_MATCH_FLAG_INSERT_EGRESS_TRUSTSEC_SGT)) {
+-		sfe_trustsec_add_sgt(skb, &cm->egress_trustsec_hdr);
+-	}
+ 
+ 	/*
+ 	 * Check to see if we need to add VLAN tags
+@@ -806,10 +799,6 @@ static int sfe_ipv6_frag_udp_forward(struct sfe_ipv6 *si, struct sk_buff *skb, s
+ 	 */
+ 	prefetch(skb_shinfo(skb));
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 
+ 	/*
+diff --git a/sfe_ipv6_gre.c b/sfe_ipv6_gre.c
+index 9594a2e..00af293 100644
+--- a/sfe_ipv6_gre.c
++++ b/sfe_ipv6_gre.c
+@@ -240,7 +240,7 @@ int sfe_ipv6_recv_gre(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_devic
+ 		struct inet6_protocol *ipprot = cm->proto;
+ 		skb_pull(skb, ihl);
+ 		skb_reset_transport_header(skb);
+-		skb->fast_forwarded = 1;
++
+ 
+ 		ret = ipprot->handler(skb);
+ 		if (ret) {
+@@ -317,12 +317,6 @@ int sfe_ipv6_recv_gre(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_devic
+ 		this_cpu_inc(si->stats_pcpu->pppoe_encap_packets_forwarded64);
+ 	}
+ 
+-	/*
+-	 * For trustsec flows, add trustsec header before L2 header is added.
+-	 */
+-	if (unlikely(cm->flags & SFE_IPV6_CONNECTION_MATCH_FLAG_INSERT_EGRESS_TRUSTSEC_SGT)) {
+-		sfe_trustsec_add_sgt(skb, &cm->egress_trustsec_hdr);
+-	}
+ 
+ 	/*
+ 	 * Check to see if we need to add VLAN tags
+@@ -368,10 +362,6 @@ int sfe_ipv6_recv_gre(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_devic
+ 	 */
+ 	prefetch(skb_shinfo(skb));
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	/*
+ 	 * Send the packet on its way.
+diff --git a/sfe_ipv6_l2tpv3.c b/sfe_ipv6_l2tpv3.c
+index 12090b9..ade6615 100644
+--- a/sfe_ipv6_l2tpv3.c
++++ b/sfe_ipv6_l2tpv3.c
+@@ -229,7 +229,7 @@ int sfe_ipv6_recv_l2tpv3(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_de
+ 		struct inet6_protocol *ipprot = cm->proto;
+ 		skb_pull(skb, ihl);
+ 		skb_reset_transport_header(skb);
+-		skb->fast_forwarded = 1;
++
+ 
+ 		ret = ipprot->handler(skb);
+ 		if (ret) {
+@@ -306,12 +306,6 @@ int sfe_ipv6_recv_l2tpv3(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_de
+ 		this_cpu_inc(si->stats_pcpu->pppoe_encap_packets_forwarded64);
+ 	}
+ 
+-	/*
+-	 * For trustsec flows, add trustsec header before L2 header is added.
+-	 */
+-	if (unlikely(cm->flags & SFE_IPV6_CONNECTION_MATCH_FLAG_INSERT_EGRESS_TRUSTSEC_SGT)) {
+-		sfe_trustsec_add_sgt(skb, &cm->egress_trustsec_hdr);
+-	}
+ 
+ 	/*
+ 	 * Check to see if we need to add VLAN tags
+@@ -357,10 +351,6 @@ int sfe_ipv6_recv_l2tpv3(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_de
+ 	 */
+ 	prefetch(skb_shinfo(skb));
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	/*
+ 	 * Send the packet on its way.
+diff --git a/sfe_ipv6_multicast.c b/sfe_ipv6_multicast.c
+index cac5d9d..107a47b 100644
+--- a/sfe_ipv6_multicast.c
++++ b/sfe_ipv6_multicast.c
+@@ -190,10 +190,6 @@ int sfe_ipv6_forward_multicast(struct sfe_ipv6 *si, struct sk_buff *skb, unsigne
+ 	 */
+ 	prefetch(skb_shinfo(skb));
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	/*
+ 	 * Send the packet on its way.
+diff --git a/sfe_ipv6_pppoe_br.c b/sfe_ipv6_pppoe_br.c
+index 8fb091e..947a755 100644
+--- a/sfe_ipv6_pppoe_br.c
++++ b/sfe_ipv6_pppoe_br.c
+@@ -130,12 +130,6 @@ int sfe_ipv6_recv_pppoe_bridge(struct sfe_ipv6 *si, struct sk_buff *skb, struct
+ 	xmit_dev = cm->xmit_dev;
+ 	skb->dev = xmit_dev;
+ 
+-	/*
+-	 * For trustsec flows, add trustsec header before L2 header is added.
+-	 */
+-	if (unlikely(cm->flags & SFE_IPV6_CONNECTION_MATCH_FLAG_INSERT_EGRESS_TRUSTSEC_SGT)) {
+-		sfe_trustsec_add_sgt(skb, &cm->egress_trustsec_hdr);
+-	}
+ 
+ 	/*
+ 	 * Check to see if we need to add VLAN tags
+@@ -221,10 +215,6 @@ int sfe_ipv6_recv_pppoe_bridge(struct sfe_ipv6 *si, struct sk_buff *skb, struct
+ 		return 1;
+ 	}
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	/*
+ 	 * Send the packet on its way.
+diff --git a/sfe_ipv6_tcp.c b/sfe_ipv6_tcp.c
+index d8a285f..f65984f 100644
+--- a/sfe_ipv6_tcp.c
++++ b/sfe_ipv6_tcp.c
+@@ -757,12 +757,6 @@ int sfe_ipv6_recv_tcp(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_devic
+ 	xmit_dev = cm->xmit_dev;
+ 	skb->dev = xmit_dev;
+ 
+-	/*
+-	 * For trustsec flows, add trustsec header before L2 header is added.
+-	 */
+-	if (unlikely(cm->flags & SFE_IPV6_CONNECTION_MATCH_FLAG_INSERT_EGRESS_TRUSTSEC_SGT)) {
+-		sfe_trustsec_add_sgt(skb, &cm->egress_trustsec_hdr);
+-	}
+ 
+ 	/*
+ 	 * Check to see if we need to add VLAN tags
+@@ -855,10 +849,6 @@ int sfe_ipv6_recv_tcp(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_devic
+ 	 */
+ 	prefetch(skb_shinfo(skb));
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	/*
+ 	 * check if fast qdisc xmit is enabled and send the packet on its way.
+diff --git a/sfe_ipv6_tunipip6.c b/sfe_ipv6_tunipip6.c
+index 67c5365..a359c1e 100644
+--- a/sfe_ipv6_tunipip6.c
++++ b/sfe_ipv6_tunipip6.c
+@@ -301,12 +301,6 @@ int sfe_ipv6_recv_tunipip6(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_
+ 		this_cpu_inc(si->stats_pcpu->pppoe_encap_packets_forwarded64);
+ 	}
+ 
+-	/*
+-	 * For trustsec flows, add trustsec header before L2 header is added.
+-	 */
+-	if (unlikely(cm->flags & SFE_IPV6_CONNECTION_MATCH_FLAG_INSERT_EGRESS_TRUSTSEC_SGT)) {
+-		sfe_trustsec_add_sgt(skb, &cm->egress_trustsec_hdr);
+-	}
+ 
+ 	/*
+ 	 * Check to see if we need to add VLAN tags
+@@ -357,7 +351,7 @@ int sfe_ipv6_recv_tunipip6(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_
+ 	/*
+ 	 * Mark that this packet has been fast forwarded and send it on its way.
+ 	 */
+-	skb->fast_forwarded = 1;
++
+ 	dev_queue_xmit(skb);
+ 
+ 	return 1;
+diff --git a/sfe_ipv6_udp.c b/sfe_ipv6_udp.c
+index 13b2d16..a032fee 100644
+--- a/sfe_ipv6_udp.c
++++ b/sfe_ipv6_udp.c
+@@ -92,9 +92,6 @@ static int sfe_ipv6_udp_sk_deliver(struct sk_buff *skb, struct sfe_ipv6_connecti
+ 		}
+ 	}
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+ 	sk = (struct sock *)up;
+ 
+ 	/*
+@@ -610,12 +607,6 @@ int sfe_ipv6_recv_udp(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_devic
+ 	xmit_dev = cm->xmit_dev;
+ 	skb->dev = xmit_dev;
+ 
+-	/*
+-	 * For trustsec flows, add trustsec header before L2 header is added.
+-	 */
+-	if (unlikely(cm->flags & SFE_IPV6_CONNECTION_MATCH_FLAG_INSERT_EGRESS_TRUSTSEC_SGT)) {
+-		sfe_trustsec_add_sgt(skb, &cm->egress_trustsec_hdr);
+-	}
+ 
+ 	/*
+ 	 * Check to see if we need to add VLAN tags
+@@ -700,10 +691,6 @@ int sfe_ipv6_recv_udp(struct sfe_ipv6 *si, struct sk_buff *skb, struct net_devic
+ 	 */
+ 	prefetch(skb_shinfo(skb));
+ 
+-	/*
+-	 * Mark that this packet has been fast forwarded.
+-	 */
+-	skb->fast_forwarded = 1;
+ 
+ 	/*
+ 	 * check if fast qdisc xmit is enabled and send the packet on its way.
+diff --git a/sfe_pppoe.c b/sfe_pppoe.c
+index 3169d3b..80b2638 100644
+--- a/sfe_pppoe.c
++++ b/sfe_pppoe.c
+@@ -20,7 +20,7 @@
+ #include <linux/skbuff.h>
+ #include <linux/if_pppox.h>
+ #include <linux/ppp_defs.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ 
+ #include "sfe_debug.h"
+ #include "sfe_api.h"
+@@ -33,7 +33,7 @@
+  * - SFE_PPPOE_BR_ACCEL_MODE_EN_3T: 3-tuple (src_ip, dest_ip, PPPoE session id) acceleration
+  * - SFE_PPPOE_BR_ACCEL_MODE_DISABLED: No acceleration
+  */
+-static sfe_pppoe_br_accel_mode_t sfe_pppoe_br_accel_mode __read_mostly = SFE_PPPOE_BR_ACCEL_MODE_EN_5T;
++static sfe_pppoe_br_accel_mode_t sfe_pppoe_br_accel_mode __read_mostly = SFE_PPPOE_BR_ACCEL_MODE_DISABLED;
+ 
+ /*
+  * sfe_pppoe_get_br_accel_mode()
+@@ -51,8 +51,8 @@ EXPORT_SYMBOL(sfe_pppoe_get_br_accel_mode);
+  */
+ int sfe_pppoe_set_br_accel_mode(sfe_pppoe_br_accel_mode_t mode)
+ {
+-	if (mode >= SFE_PPPOE_BR_ACCEL_MODE_MAX) {
+-		return -1;
++	if (mode != SFE_PPPOE_BR_ACCEL_MODE_DISABLED) {
++		return -EOPNOTSUPP;
+ 	}
+ 
+ 	sfe_pppoe_br_accel_mode = mode;
+diff --git a/sfe_trustsec.h b/sfe_trustsec.h
+index 340f8a7..4a04830 100644
+--- a/sfe_trustsec.h
++++ b/sfe_trustsec.h
+@@ -20,143 +20,18 @@
+ #ifndef __SFE_TRUSTSEC_H
+ #define __SFE_TRUSTSEC_H
+ 
+-#include <linux/if_trustsec.h>
+-
+-/*
+- * sfe_trustsec_proto_hdr
+- *	Protocol header after trustsec header
++/* TrustSec is left to Linux. Refuse tagged rules at creation and
++ * return tagged ingress frames to their native handler before parsing.
+  */
+-struct sfe_trustsec_proto_hdr {
+-	u16 protocol;
+-};
++#ifndef ETH_P_TRSEC
++#define ETH_P_TRSEC 0x8909
++#endif
+ 
+-/*
+- * sfe_trustsec_check_and_parse_sgt()
+- *	Check packet for trustsec header.
+- */
+-static inline bool sfe_trustsec_check_and_parse_sgt(struct sk_buff *skb, struct sfe_l2_info *l2_info)
++static inline bool sfe_trustsec_validate_ingress_sgt(struct sk_buff *skb,
++		bool sgt_valid, struct sfe_trustsec_hdr *hdr,
++		struct sfe_l2_info *l2_info)
+ {
+-	struct trustsec_hdr *thdr = trustsec_get_hdr(skb);
+-	struct sfe_trustsec_proto_hdr *phdr;
+-
+-	/*
+-	 * Check that we have space for trustsec header header here.
+-	 */
+-	if (unlikely(!pskb_may_pull(skb, (sizeof(struct trustsec_hdr) + sizeof(struct sfe_trustsec_proto_hdr))))) {
+-		DEBUG_TRACE("%px: packet too short for trustsec header\n", skb);
+-		return false;
+-	}
+-
+-	if (thdr->meta_hdr_ver != TRUSTSEC_META_HDR_VERSION) {
+-		DEBUG_TRACE("%px: version: %u is different than supported one\n", skb, thdr->meta_hdr_ver);
+-		return false;
+-	}
+-
+-	if (thdr->meta_hdr_len != TRUSTSEC_META_HDR_LEN) {
+-		DEBUG_TRACE("%px: trustsec header length: %u is different than supported one\n",
+-											skb, thdr->meta_hdr_len);
+-		return false;
+-	}
+-
+-	if (ntohs(thdr->payload_len) != TRUSTSEC_PAYLOAD_LEN) {
+-		DEBUG_TRACE("%px: length: %u is different than supported one\n", skb, thdr->payload_len);
+-		return false;
+-	}
+-
+-	if (ntohs(thdr->payload_opt_type) != TRUSTSEC_PAYLOAD_OPT_TYPE) {
+-		DEBUG_TRACE("%px: option type: %u is different than supported one\n", skb, thdr->payload_opt_type);
+-		return false;
+-	}
+-
+-	phdr = (struct sfe_trustsec_proto_hdr *)((u8*)thdr + sizeof(*thdr));
+-
+-	/*
+-	 * Converting PPP protocol values to ether type protocol values
+-	 */
+-	switch(ntohs(phdr->protocol)) {
+-	case ETH_P_IP:
+-		skb->protocol = htons(ETH_P_IP);
+-		sfe_l2_protocol_set(l2_info, ETH_P_IP);
+-		break;
+-
+-	case ETH_P_IPV6:
+-		skb->protocol = htons(ETH_P_IPV6);
+-		sfe_l2_protocol_set(l2_info, ETH_P_IPV6);
+-		break;
+-
+-	case ETH_P_PPP_SES:
+-		skb->protocol = htons(ETH_P_PPP_SES);
+-		break;
+-
+-	default:
+-		DEBUG_TRACE("%px: Unsupported protocol : %d in trustsec header\n", skb, ntohs(phdr->protocol));
+-		return false;
+-	}
+-
+-	sfe_l2_trustsec_sgt_set(l2_info, ntohs(thdr->sgt));
+-	sfe_l2_parse_flag_set(l2_info, SFE_L2_PARSE_FLAGS_TRUSTSEC_INGRESS);
+-
+-	/*
+-	 * strip trustsec header
+-	 */
+-	__skb_pull(skb, sizeof(struct trustsec_hdr) + sizeof(struct sfe_trustsec_proto_hdr));
+-	skb_reset_network_header(skb);
+-	return true;
+-}
+-
+-/*
+- * sfe_trustsec_undo_parse()
+- *      Restore some skb fields which are modified when parsing trustsec header.
+- */
+-static inline void sfe_trustsec_undo_parse(struct sk_buff *skb, struct sfe_l2_info *l2_info)
+-{
+-	if (sfe_l2_parse_flag_check(l2_info, SFE_L2_PARSE_FLAGS_TRUSTSEC_INGRESS)) {
+-		__skb_push(skb, sizeof(struct trustsec_hdr) + sizeof(struct sfe_trustsec_proto_hdr));
+-		skb->protocol = (htons(ETH_P_TRSEC));
+-	}
+-}
+-
+-/*
+- * sfe_trustsec_validate_ingress_sgt()
+- *      Validate ingress packet's SGT tag
+- */
+-static inline bool sfe_trustsec_validate_ingress_sgt(
+-					struct sk_buff *skb, bool sgt_valid,
+-					struct sfe_trustsec_hdr *ts_hdr,
+-					struct sfe_l2_info *l2_info)
+-{
+-	if (likely(!sfe_is_l2_feature_enabled())) {
+-		return true;
+-	}
+-
+-	if (unlikely(sgt_valid != sfe_l2_parse_flag_check(l2_info, SFE_L2_PARSE_FLAGS_TRUSTSEC_INGRESS))) {
+-		return false;
+-	}
+-
+-	if (!sgt_valid) {
+-		return true;
+-	}
+-
+-	return (l2_info->trustsec_sgt == ts_hdr->sgt);
+-}
+-
+-/*
+- * sfe_trustsec_add_sgt()
+- *      Add trustsec tags at skb->data.
+- *
+- * skb->data will point to trustsec header after the function
+- */
+-static inline void sfe_trustsec_add_sgt(struct sk_buff *skb, struct sfe_trustsec_hdr *ts_hdr)
+-{
+-	unsigned char *pp;
+-
+-	/*
+-	 * Insert the proto header for the next protocol
+-	 */
+-	pp = __skb_push(skb, 2);
+-	put_unaligned(skb->protocol, pp);
+-
+-	trustsec_insert_hdr(skb, htons(ts_hdr->sgt));
++	return !sgt_valid && !sfe_l2_parse_flag_check(l2_info, SFE_L2_PARSE_FLAGS_TRUSTSEC_INGRESS);
+ }
+ 
+-#endif /* __SFE_TRUSTSEC_H */
++#endif
+diff --git a/sfe_vlan.h b/sfe_vlan.h
+index f39341c..633faf1 100644
+--- a/sfe_vlan.h
++++ b/sfe_vlan.h
+@@ -135,7 +135,7 @@ static inline void sfe_vlan_undo_parse(struct sk_buff *skb, struct sfe_l2_info *
+ 		 * We will be returning this packet to Linux.
+ 		 * Hence restore the original skb->vlan_tci and skb->tpid values.
+ 		 */
+-		__vlan_hwaccel_put_tag(skb, htons(l2_info->vlan_hdr[0].tpid), l2_info->vlan_hdr[0].tci);
++		__vlan_hwaccel_put_tag(skb, l2_info->vlan_hdr[0].tpid, l2_info->vlan_hdr[0].tci);
+ #endif
+ 		return;
+ 	}
+@@ -171,7 +171,7 @@ static inline bool sfe_vlan_dev_check_and_parse_tag(struct sk_buff *skb, struct
+ 	 * corresponding vlan dev, so extract the vlan info from vlan dev.
+ 	 */
+ 	while (is_vlan_dev(vlan_dev)) {
+-		if (unlikely(l2_info_temp.vlan_hdr_cnt > SFE_MAX_VLAN_DEPTH)) {
++		if (unlikely(l2_info_temp.vlan_hdr_cnt >= SFE_MAX_VLAN_DEPTH)) {
+ 			if ((sfe_l2_parse_flag_check(l2_info, SFE_L2_PARSE_FLAGS_VLAN_HW_TAG_SET))) {
+ #if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0))
+ 				skb->vlan_present = 1;
+@@ -180,7 +180,7 @@ static inline bool sfe_vlan_dev_check_and_parse_tag(struct sk_buff *skb, struct
+ 				 * We will be returning this packet to Linux.
+ 				 * Hence restore the original skb->vlan_tci and skb->tpid values.
+ 				 */
+-				__vlan_hwaccel_put_tag(skb, htons(l2_info->vlan_hdr[0].tpid), l2_info->vlan_hdr[0].tci);
++				__vlan_hwaccel_put_tag(skb, l2_info_temp.vlan_hdr[0].tpid, l2_info_temp.vlan_hdr[0].tci);
+ #endif
+ 			}
+ 			return false;
+@@ -189,7 +189,7 @@ static inline bool sfe_vlan_dev_check_and_parse_tag(struct sk_buff *skb, struct
+ 		l2_info_temp.vlan_hdr[l2_info_temp.vlan_hdr_cnt].tci = vlan_dev_vlan_id(vlan_dev);
+ 		l2_info_temp.vlan_hdr[l2_info_temp.vlan_hdr_cnt].tpid = vlan_dev_vlan_proto(vlan_dev);
+ 		l2_info_temp.vlan_hdr_cnt++;
+-		vlan_dev = vlan_dev_next_dev(vlan_dev);
++		vlan_dev = vlan_dev_priv(vlan_dev)->real_dev;
+ 	}
+ 
+ 	while ((l2_info_temp.vlan_hdr_cnt > 0) && l2_info->vlan_hdr_cnt < SFE_MAX_VLAN_DEPTH) {

@@ -1,0 +1,1254 @@
+diff --git a/Makefile b/Makefile
+index af29a7f1..9af7f055 100755
+--- a/Makefile
++++ b/Makefile
+@@ -1,3 +1,6 @@
++ifneq ($(KERNELRELEASE),)
++include $(src)/Makefile.modules
++else
+ include ./config
+ 
+ ifndef PRJ_PATH
+@@ -26,15 +29,12 @@ all: $(BIN_DIR) kslib
+ ####################################################################
+ # 			LNX Modules-Style Makefile
+ ####################################################################
+-modules: $(BIN_DIR) kslib_c
+-	mkdir -p ./temp/;cp * ./temp -a;cd ./temp;cp ../Makefile.modules ./Makefile;
+-	make -C $(SYS_PATH) M=$(PRJ_PATH)/temp $(LNX_MAKEOPTS) modules
+-	cp $(PRJ_PATH)/temp/Module.symvers $(PRJ_PATH)/Module.symvers;
+-	cp temp/*.ko build/bin;
+-	rm -Rf ./temp/*.o ./temp/*.ko ./temp/*.a
+-	@echo "---Build [SSDK-$(VERSION)] at $(BUILD_DATE) finished."
++LNX_TARGET ?= modules
++modules: kslib_c
++	+$(MAKE) -C $(SYS_PATH) M=$(PRJ_PATH) $(LNX_MAKEOPTS) $(LNX_TARGET)
+ 
+ kslib_c:
++	@: > $(PRJ_PATH)/src_list.dep
+ 	$(foreach i, $(SUB_LIB), $(MAKE) MODULE_TYPE=KSLIB -C src/$i src_list_loop || exit 1;)
+ 
+ kslib:kslib_o
+@@ -67,3 +67,4 @@ clean:
+ 	$(RM) -f $(BLD_DIR)/USLIB/*
+ 	$(RM) -f $(BLD_DIR)/SHELL/*
+ 	$(RM) -f $(BIN_DIR)/*
++endif
+diff --git a/Makefile.modules b/Makefile.modules
+index 1badcec9..3c0f5df5 100644
+--- a/Makefile.modules
++++ b/Makefile.modules
+@@ -7,7 +7,7 @@ ccflags-y += $(LNX_LOCAL_CFLAGS)
+ # 			Build Object List
+ ####################################################################
+ SRC_LIST := $(shell cat $(PRJ_PATH)/src_list.dep)
+-OBJ_LIST := $(patsubst %.c,%.o,$(SRC_LIST))
++OBJ_LIST := $(patsubst %.c,%.o,$(patsubst /%,%,$(SRC_LIST)))
+ 
+ ####################################################################
+ # 			Linux Kernel Module
+diff --git a/config b/config
+index dab26496..d0cdd600 100644
+--- a/config
++++ b/config
+@@ -24,12 +24,15 @@ ifeq ($(KVER),$(filter 5.4%,$(KVER)))
+ 	OS_VER=5_4
+ endif
+ 
+-ifeq ($(KVER),$(filter 6.1%,$(KVER)))
++ifeq ($(KVER),$(filter 6.1 6.1.%,$(KVER)))
+ 	OS_VER=6_1
+ endif
+ ifeq ($(KVER),$(filter 6.6%,$(KVER)))
+ 	OS_VER=6_6
+ endif
++ifneq (,$(filter 6.12 6.12.%,$(KVER)))
++	OS_VER=6_12
++endif
+ 
+ ifeq ($(KVER), 3.4.0)
+ 	OS_VER=3_4
+diff --git a/include/init/ssdk_clk.h b/include/init/ssdk_clk.h
+index e0dbe9e9..d81c019c 100755
+--- a/include/init/ssdk_clk.h
++++ b/include/init/ssdk_clk.h
+@@ -343,7 +343,7 @@ qca_gcc_mac_port_clock_set(a_uint32_t dev_id, a_uint32_t port_id,
+ void
+ qca_gcc_uniphy_port_clock_set(a_uint32_t dev_id, a_uint32_t uniphy_index,
+                                 a_uint32_t port_id, a_bool_t enable);
+-void ssdk_gcc_clock_init(void);
++int ssdk_gcc_clock_init(void);
+ void ssdk_gcc_clock_exit(void);
+ void
+ ssdk_port_speed_clock_set(
+diff --git a/make/config.mk b/make/config.mk
+index 5f5fdb2e..0e0fdeff 100755
+--- a/make/config.mk
++++ b/make/config.mk
+@@ -136,4 +136,4 @@ BIN_DIR=$(PRJ_PATH)/build/bin
+ VER=3.1.0
+ BUILD_NUMBER=$(shell cat $(PRJ_PATH)/make/.build_number)
+ VERSION=$(VER).$(BUILD_NUMBER)
+-BUILD_DATE=$(shell date -u  +%F-%T)
++BUILD_DATE ?= $(shell date -u -d @$(or $(SOURCE_DATE_EPOCH),0) +%F-%T)
+diff --git a/make/linux_opt.mk b/make/linux_opt.mk
+index a6fd9a65..fcb755fc 100644
+--- a/make/linux_opt.mk
++++ b/make/linux_opt.mk
+@@ -459,7 +459,7 @@ ifeq (KSLIB, $(MODULE_TYPE))
+       KASAN_SHADOW_SCALE_SHIFT := 3
+   endif
+ 
+-  ifeq ($(OS_VER),$(filter 5_4 6_1 6_6, $(OS_VER)))
++  ifeq ($(OS_VER),$(filter 5_4 6_1 6_6 6_12, $(OS_VER)))
+       ifeq ($(ARCH), arm64)
+           KASAN_OPTION += -DKASAN_SHADOW_SCALE_SHIFT=$(KASAN_SHADOW_SCALE_SHIFT)
+        endif
+@@ -490,7 +490,7 @@ ifeq (KSLIB, $(MODULE_TYPE))
+ 
+   endif
+ 
+-  ifeq ($(OS_VER),$(filter 4_4 5_4 6_1 6_6, $(OS_VER)))
++  ifeq ($(OS_VER),$(filter 4_4 5_4 6_1 6_6 6_12, $(OS_VER)))
+                 MODULE_CFLAG += -DKVER34
+                 MODULE_CFLAG += -DKVER32
+             MODULE_CFLAG += -DLNX26_22
+@@ -787,6 +787,6 @@ LOCAL_CFLAGS += $(CPU_CFLAG) -D"KBUILD_MODNAME=KBUILD_STR(qca-ssdk)"
+ ####################################################################
+ # 			cflags for LNX Modules-Style Makefile
+ ####################################################################
+-LNX_LOCAL_CFLAGS += $(MODULE_INC) $(MODULE_CFLAG) ${EXTRA_INC} -DFALLTHROUGH
++LNX_LOCAL_CFLAGS = $(MODULE_INC) $(MODULE_CFLAG) ${EXTRA_INC} -DFALLTHROUGH
+ export LNX_LOCAL_CFLAGS
+ 
+diff --git a/src/hsl/phy/qca808x.c b/src/hsl/phy/qca808x.c
+index ab00cd18..ad68a9bb 100644
+--- a/src/hsl/phy/qca808x.c
++++ b/src/hsl/phy/qca808x.c
+@@ -585,7 +585,8 @@ int qca808x_phy_probe(struct phy_device *phydev)
+ 	return err;
+ }
+ 
+-int qca808x_match_phy_device(struct phy_device *phydev)
++static int qca808x_match_phy_device(struct phy_device *phydev,
++				     const struct phy_driver *drv)
+ {
+ 	a_uint32_t phy_id = 0;
+ 
+diff --git a/src/hsl/phy/qca808x_phy.c b/src/hsl/phy/qca808x_phy.c
+index 4e9552ee..3c52076e 100644
+--- a/src/hsl/phy/qca808x_phy.c
++++ b/src/hsl/phy/qca808x_phy.c
+@@ -1859,10 +1859,18 @@ int qca808x_phy_init(a_uint32_t dev_id, a_uint32_t port_bmp)
+ /*qca808x_start*/
+ 	int ret = 0;
+ 
+-	if(phy_ops_flag == A_FALSE &&
+-			qca808x_phy_api_ops_init(dev_id, port_bmp) == SW_OK) {
++	if (phy_ops_flag == A_FALSE) {
++		ret = qca808x_phy_api_ops_init(dev_id, port_bmp);
++		if (ret != SW_OK)
++			return ret;
+ 		phy_ops_flag = A_TRUE;
+ 	}
++
++	/* Keep the SSDK FAL operations but let Linux own MDIO initialization
++	 * and phydev->priv when its native QCA808x driver is configured.
++	 */
++	if (IS_ENABLED(CONFIG_QCA808X_PHY))
++		return SW_OK;
+ 	qca808x_phy_hw_init(dev_id, port_bmp);
+ 
+ /*qca808x_end*/
+@@ -1890,6 +1898,9 @@ void qca808x_phy_exit(a_uint32_t dev_id, a_uint32_t port_bmp)
+ /*qca808x_end*/
+ 	a_uint32_t port_id = 0;
+ 
++	if (IS_ENABLED(CONFIG_QCA808X_PHY))
++		return;
++
+ 	if (qca808x_ssdk_phy_drv_registered == A_TRUE) {
+ 		qca808x_phy_driver_unregister();
+ #if defined(IN_LINUX_STD_PTP)
+diff --git a/src/hsl/phy/qca81xx.c b/src/hsl/phy/qca81xx.c
+index 1701e089..c187d3bc 100644
+--- a/src/hsl/phy/qca81xx.c
++++ b/src/hsl/phy/qca81xx.c
+@@ -284,7 +284,7 @@ static int qca81xx_phy_modify(struct phy_device *phydev, int devad,
+ 		return hsl_phy_modify_mii(pdata->dev_id, pdata->phy_addr,
+ 					  regnum, mask, set);
+ 
+-	return hsl_phy_modify_mmd(pdata->dev_id, pdata->phy_addr, true,
++	return hsl_phy_modify_mmd(pdata->dev_id, pdata->phy_addr, A_TRUE,
+ 				  devad, regnum, mask, set);
+ }
+ 
+@@ -301,7 +301,7 @@ static int qca81xx_phy_read(struct phy_device *phydev, int devad, u32 regnum)
+ 	if (devad < 0)
+ 		return hsl_phy_mii_reg_read(pdata->dev_id, pdata->phy_addr, regnum);
+ 
+-	return hsl_phy_mmd_reg_read(pdata->dev_id, pdata->phy_addr, true,
++	return hsl_phy_mmd_reg_read(pdata->dev_id, pdata->phy_addr, A_TRUE,
+ 				    devad, regnum);
+ }
+ 
+@@ -319,7 +319,7 @@ static int qca81xx_phy_write(struct phy_device *phydev, int devad, u32 regnum, i
+ 		return hsl_phy_mii_reg_write(pdata->dev_id, pdata->phy_addr,
+ 					     regnum, val);
+ 
+-	return hsl_phy_mmd_reg_write(pdata->dev_id, pdata->phy_addr, true,
++	return hsl_phy_mmd_reg_write(pdata->dev_id, pdata->phy_addr, A_TRUE,
+ 				     devad, regnum, val);
+ }
+ 
+@@ -351,7 +351,7 @@ static int qca81xx_pcs_read_mmd(struct phy_device *phydev,
+ 		return -EINVAL;
+ 
+ 	return hsl_phy_mmd_reg_read(pdata->dev_id, (pdata->phy_addr + PCS_ADDR_OFFSET),
+-			true, devad, regnum);
++			A_TRUE, devad, regnum);
+ }
+ 
+ static int qca81xx_pcs_modify_mmd(struct phy_device *phydev,
+@@ -366,7 +366,7 @@ static int qca81xx_pcs_modify_mmd(struct phy_device *phydev,
+ 		return -EINVAL;
+ 
+ 	return hsl_phy_modify_mmd(pdata->dev_id, (pdata->phy_addr + PCS_ADDR_OFFSET),
+-			true, devad, regnum, mask, set);
++			A_TRUE, devad, regnum, mask, set);
+ }
+ 
+ static int qca81xx_pcs_modify(struct phy_device *phydev,
+diff --git a/src/hsl/phy/sfp_phy.c b/src/hsl/phy/sfp_phy.c
+index 35f3b1fb..7da21159 100644
+--- a/src/hsl/phy/sfp_phy.c
++++ b/src/hsl/phy/sfp_phy.c
+@@ -332,13 +332,19 @@ int sfp_phy_device_setup(a_uint32_t dev_id, a_uint32_t port, a_uint32_t phy_id,
+ 		return SW_NOT_SUPPORTED;
+ 	}
+ 	/*register phy device*/
+-	phy_device_register(phydev);
++	if (phy_device_register(phydev)) {
++		phy_device_free(phydev);
++		return SW_FAIL;
++	}
+ 
+ 	phydev->priv = priv;
+ #if defined(IN_PHY_I2C_MODE)
+ 	if (hsl_port_phy_access_type_get(dev_id, port) == PHY_I2C_ACCESS) {
+-		if(phydev->drv)
+-			phy_driver_unregister(phydev->drv);
++		/* Release only this synthetic MDIO device. Other ports may share
++		 * the driver and phydev->drv is const in Linux 6.9 and later.
++		 */
++		if (phydev->drv)
++			device_release_driver(&phydev->mdio.dev);
+ 	}
+ #endif
+ #endif
+diff --git a/src/init/ssdk_clk.c b/src/init/ssdk_clk.c
+index 71e59452..70199ae0 100644
+--- a/src/init/ssdk_clk.c
++++ b/src/init/ssdk_clk.c
+@@ -769,6 +769,95 @@ static struct clk_hw *uniphy_raw_clks[SSDK_MAX_UNIPHY_INSTANCE * 2] = {
+ 	&uniphy2_gcc_rx_clk.hw, &uniphy2_gcc_tx_clk.hw,
+ };
+ 
++/*
++ * Linux's IPQ9574 NSSCC resolves its six UNIPHY parents by OF phandle,
++ * not by the global names assigned by QSDK. Expose these clocks through
++ * the corresponding disabled PCS nodes without binding another MMIO
++ * driver to the UNIPHY registers owned by SSDK.
++ */
++static struct device_node *ssdk_pcs_nodes[SSDK_MAX_UNIPHY_INSTANCE];
++static struct clk *ssdk_raw_handles[ARRAY_SIZE(uniphy_raw_clks)];
++
++static struct clk_hw *ssdk_uniphy_of_get(struct of_phandle_args *spec, void *data)
++{
++	struct clk_hw **pair = data;
++
++	if (spec->args_count != 1 || spec->args[0] > 1)
++		return ERR_PTR(-EINVAL);
++	return pair[spec->args[0]];
++}
++
++static int ssdk_ipq9574_register_parents(void)
++{
++	struct device_node *nsscc;
++	unsigned int i;
++	int err = 0;
++
++	nsscc = of_find_compatible_node(NULL, NULL, "qcom,ipq9574-nsscc");
++	if (!nsscc)
++		return -ENOENT;
++
++	for (i = 0; i < ARRAY_SIZE(ssdk_pcs_nodes); ++i) {
++		struct of_phandle_args rx, tx;
++		char name[20];
++		int index;
++
++		snprintf(name, sizeof(name), "uniphy%u_rx", i);
++		index = of_property_match_string(nsscc, "clock-names", name);
++		if (index < 0) {
++			err = index;
++			break;
++		}
++		err = of_parse_phandle_with_args(nsscc, "clocks", "#clock-cells",
++						 index, &rx);
++		if (err)
++			break;
++		err = of_parse_phandle_with_args(nsscc, "clocks", "#clock-cells",
++						 index + 1, &tx);
++		if (!err) {
++			if (rx.np != tx.np || rx.args_count != 1 || tx.args_count != 1 ||
++			    rx.args[0] != 0 || tx.args[0] != 1 ||
++			    !of_device_is_compatible(rx.np, "qcom,ipq9574-pcs") ||
++			    of_device_is_available(rx.np))
++				err = -EINVAL;
++			of_node_put(tx.np);
++		}
++		if (!err)
++			err = of_clk_add_hw_provider(rx.np, ssdk_uniphy_of_get,
++						     &uniphy_raw_clks[2 * i]);
++		if (err) {
++			of_node_put(rx.np);
++			break;
++		}
++		ssdk_pcs_nodes[i] = rx.np;
++	}
++	of_node_put(nsscc);
++	return err;
++}
++
++static void ssdk_release_uniphy_parents(void)
++{
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(uniphy_port_clks); i++) {
++		if (!IS_ERR_OR_NULL(uniphy_port_clks[i]))
++			clk_put(uniphy_port_clks[i]);
++		uniphy_port_clks[i] = NULL;
++	}
++	for (i = 0; i < ARRAY_SIZE(ssdk_pcs_nodes); i++) {
++		if (!ssdk_pcs_nodes[i])
++			continue;
++		of_clk_del_provider(ssdk_pcs_nodes[i]);
++		of_node_put(ssdk_pcs_nodes[i]);
++		ssdk_pcs_nodes[i] = NULL;
++	}
++	for (i = 0; i < ARRAY_SIZE(ssdk_raw_handles); i++) {
++		if (!IS_ERR_OR_NULL(ssdk_raw_handles[i]))
++			clk_unregister(ssdk_raw_handles[i]);
++		ssdk_raw_handles[i] = NULL;
++	}
++}
++
+ static char *ppe_clk_ids[UNIPHYT_CLK_MAX] = {
+ 	NSS_PORT1_RX_CLK,
+ 	NSS_PORT1_TX_CLK,
+@@ -800,10 +889,10 @@ static char *ppe_clk_ids[UNIPHYT_CLK_MAX] = {
+ 	PORT5_TX_SRC
+ };
+ 
+-static void ssdk_ppe_uniphy_clock_init(adpt_ppe_type_t chip_type)
++static int ssdk_ppe_uniphy_clock_init(adpt_ppe_type_t chip_type)
+ {
+ 	a_uint32_t i, inst_num = 0;
+-	struct clk *clk;
++	int ret;
+ 
+ 	switch (chip_type) {
+ 		case HPPE_TYPE:
+@@ -816,24 +905,42 @@ static void ssdk_ppe_uniphy_clock_init(adpt_ppe_type_t chip_type)
+ 			break;
+ 		default:
+ 			SSDK_ERROR("Unsupported chip type: %d\n", chip_type);
+-			return;
++			return -EINVAL;
+ 	}
+ 
+ 	for (i = 0; i < inst_num * 2; i++) {
+-		clk = clk_register(NULL, uniphy_raw_clks[i]);
+-		if (IS_ERR(clk))
+-			SSDK_ERROR("Clk register %d fail!\n", i);
++		ssdk_raw_handles[i] = clk_register(NULL, uniphy_raw_clks[i]);
++		if (IS_ERR(ssdk_raw_handles[i]))
++			return PTR_ERR(ssdk_raw_handles[i]);
++	}
++
++	if (chip_type == APPE_TYPE && IS_ENABLED(CONFIG_IPQ_NSSCC_9574)) {
++		ret = ssdk_ipq9574_register_parents();
++		if (ret) {
++			SSDK_ERROR("Cannot register NSSCC UNIPHY parents (%d)\n", ret);
++			return ret;
++		}
+ 	}
+ 
+ 	for (i = 0; i < ARRAY_SIZE(ppe_clk_ids); i++) {
+ 		uniphy_port_clks[i] = of_clk_get_by_name(clock_node, ppe_clk_ids[i]);
+-		if (IS_ERR(uniphy_port_clks[i]))
+-			continue;
+-		if (i != PORT5_RX_SRC_E && i != PORT5_TX_SRC_E)
++		/* IPQ9574 has a single port 5 gate shared by both clock parents.
++		 * Its binding uses the UNIPHY0_PORT5 names for this gate.
++		 */
++		if (chip_type == APPE_TYPE && IS_ERR(uniphy_port_clks[i]) &&
++		    i != UNIPHY1_PORT5_RX_CLK_E && i != UNIPHY1_PORT5_TX_CLK_E) {
++			SSDK_ERROR("Missing NSSCC port clock %s\n", ppe_clk_ids[i]);
++			return PTR_ERR(uniphy_port_clks[i]);
++		}
++	}
++
++	for (i = 0; i < ARRAY_SIZE(ppe_clk_ids); i++) {
++		if (!IS_ERR(uniphy_port_clks[i]) &&
++		    i != PORT5_RX_SRC_E && i != PORT5_TX_SRC_E)
+ 			ssdk_uniphy_clock_enable(0, i, A_TRUE);
+ 	}
+ 
+-	return;
++	return 0;
+ }
+ 
+ #if defined(SSDK_RAW_CLOCK)
+@@ -1183,7 +1290,7 @@ ssdk_mp_tcsr_get(a_uint32_t tcsr_offset, a_uint32_t *tcsr_val)
+ {
+ 	void __iomem *tcsr_base = NULL;
+ 
+-	tcsr_base = ioremap_nocache(TCSR_ETH_ADDR, TCSR_ETH_SIZE);
++	tcsr_base = ioremap(TCSR_ETH_ADDR, TCSR_ETH_SIZE);
+ 	if (!tcsr_base)
+ 	{
+ 		SSDK_ERROR("Failed to map tcsr eth address!\n");
+@@ -1200,7 +1307,7 @@ ssdk_mp_tcsr_set(a_uint32_t tcsr_offset, a_uint32_t tcsr_val)
+ {
+ 	void __iomem *tcsr_base = NULL;
+ 
+-	tcsr_base = ioremap_nocache(TCSR_ETH_ADDR, TCSR_ETH_SIZE);
++	tcsr_base = ioremap(TCSR_ETH_ADDR, TCSR_ETH_SIZE);
+ 	if (!tcsr_base)
+ 	{
+ 		SSDK_ERROR("Failed to map tcsr eth address!\n");
+@@ -1248,7 +1355,7 @@ ssdk_mp_cmnblk_stable_check(void)
+ 	a_uint32_t reg_val;
+ 	int i, loops = 20;
+ 
+-	pll_lock = ioremap_nocache(CMN_PLL_LOCKED_ADDR, CMN_PLL_LOCKED_SIZE);
++	pll_lock = ioremap(CMN_PLL_LOCKED_ADDR, CMN_PLL_LOCKED_SIZE);
+ 	if (!pll_lock) {
+ 		SSDK_ERROR("Failed to map CMN PLL LOCK register!\n");
+ 		return A_FALSE;
+@@ -1305,7 +1412,7 @@ static void ssdk_cmnblk_pll_src_set(enum cmnblk_pll_src_type pll_source)
+ 	void __iomem *cmn_pll_src_base = NULL;
+ 	a_uint32_t reg_val;
+ 
+-	cmn_pll_src_base = ioremap_nocache(CMN_BLK_PLL_SRC_ADDR, CMN_BLK_SIZE);
++	cmn_pll_src_base = ioremap(CMN_BLK_PLL_SRC_ADDR, CMN_BLK_SIZE);
+ 	if (!cmn_pll_src_base) {
+ 		SSDK_ERROR("Failed to map cmn pll source address!\n");
+ 		return;
+@@ -1538,8 +1645,8 @@ void ssdk_gcc_ppe_clock_init(adpt_ppe_type_t chip_type, enum cmnblk_clk_type mod
+ 	ssdk_ppe_fixed_clock_init(chip_type);
+ 	/*fixme for cmn clock init*/
+ 	ssdk_cmnblk_init(mode);
+-	ssdk_ppe_uniphy_clock_init(chip_type);
+-	ssdk_uniphy_port5_clock_source_set();
++	if (!ssdk_ppe_uniphy_clock_init(chip_type))
++		ssdk_uniphy_port5_clock_source_set();
+ #endif
+ }
+ #endif
+@@ -1620,8 +1727,10 @@ static void ssdk_appe_fixed_clock_init(adpt_ppe_type_t chip_type)
+ 	return;
+ }
+ 
+-void ssdk_gcc_appe_clock_init(adpt_ppe_type_t chip_type)
++static int ssdk_gcc_appe_clock_init(adpt_ppe_type_t chip_type)
+ {
++	int ret;
++
+ #if defined(SSDK_RAW_CLOCK)
+ 	gcc_clk_base_g = ioremap(GCC_BASE_ADDR, GCC_SIZE);
+ 	if (!gcc_clk_base_g)
+@@ -1632,10 +1741,13 @@ void ssdk_gcc_appe_clock_init(adpt_ppe_type_t chip_type)
+ 		SSDK_ERROR("ioremap error on base 0x%x\n", NSSCC_BASE_ADDR);
+ #endif
+ 	ssdk_appe_fixed_clock_init(chip_type);
+-	ssdk_ppe_uniphy_clock_init(chip_type);
++	ret = ssdk_ppe_uniphy_clock_init(chip_type);
++	if (ret)
++		return ret;
+ 
+ 	if (chip_type == APPE_TYPE)
+ 		ssdk_uniphy_port5_clock_source_set();
++	return 0;
+ }
+ #endif
+ 
+@@ -2077,12 +2189,14 @@ void ssdk_gcc_uniphy_sys_set(a_uint32_t dev_id, a_uint32_t uniphy_index,
+ #endif
+ 
+ #if defined(HPPE) || defined(MP)
+-void ssdk_gcc_clock_init(void)
++int ssdk_gcc_clock_init(void)
+ {
+ 	enum cmnblk_clk_type cmnblk_clk_mode = INTERNAL_48MHZ;
+ 	a_uint8_t *mode = NULL;
+ 
+ 	clock_node = of_find_node_by_name(NULL, "ess-switch");
++	if (!clock_node)
++		return -ENOENT;
+ 	if (of_property_read_string(clock_node, "cmnblk_clk",
+ 				    (const char **)&mode)) {
+ 		cmnblk_clk_mode = INTERNAL_48MHZ;
+@@ -2119,7 +2233,10 @@ void ssdk_gcc_clock_init(void)
+ 	} else if (of_device_is_compatible(clock_node,
+ 			"qcom,ess-switch-ipq95xx")) {
+ #if defined(APPE)
+-		ssdk_gcc_appe_clock_init(APPE_TYPE);
++		int err = ssdk_gcc_appe_clock_init(APPE_TYPE);
++
++		if (err)
++			return err;
+ #endif
+ 	} else if (of_device_is_compatible(clock_node,
+ 			"qcom,ess-switch-ipq53xx")) {
+@@ -2132,10 +2249,16 @@ void ssdk_gcc_clock_init(void)
+ #if defined(HPPE)
+ 	ssdk_gcc_reset_ids_init();
+ #endif
++	return 0;
+ }
+ 
+ void ssdk_gcc_clock_exit(void)
+ {
++#if defined(HPPE) && defined(CONFIG_OF)
++	ssdk_release_uniphy_parents();
++	of_node_put(clock_node);
++	clock_node = NULL;
++#endif
+ #if defined(SSDK_RAW_CLOCK)
+ 	if (gcc_clk_base_g)
+ 		iounmap(gcc_clk_base_g);
+diff --git a/src/init/ssdk_dts.c b/src/init/ssdk_dts.c
+index d58b2590..cdde156c 100644
+--- a/src/init/ssdk_dts.c
++++ b/src/init/ssdk_dts.c
+@@ -344,20 +344,19 @@ static void ssdk_dt_parse_l1_scheduler_cfg(
+ 	struct device_node *port_node,
+ 	a_uint32_t port_id, a_uint32_t dev_id)
+ {
+-	struct device_node *scheduler_node;
+-	struct device_node *child;
++	struct device_node *scheduler_node __free(device_node) = NULL;
+ 	ssdk_dt_scheduler_cfg *cfg = &(ssdk_dt_global.ssdk_dt_switch_nodes[dev_id]->scheduler_cfg);
+ 	a_uint32_t tmp_cfg[4];
+ 	const __be32 *paddr;
+ 	a_uint32_t len, i, sp_id, pri_loop = 0;
+ 
+-	scheduler_node = of_find_node_by_name(port_node, "l1scheduler");
++	scheduler_node = of_get_child_by_name(port_node, "l1scheduler");
+ 	if (!scheduler_node) {
+ 		SSDK_ERROR("cannot find l1scheduler node for port\n");
+ 		return;
+ 	}
+ 
+-	for_each_available_child_of_node(scheduler_node, child) {
++	for_each_available_child_of_node_scoped(scheduler_node, child) {
+ 		paddr = of_get_property(child, "sp", &len);
+ 		len /= sizeof(a_uint32_t);
+ 		if (!paddr) {
+@@ -481,15 +480,14 @@ static void ssdk_dt_parse_l0_scheduler_cfg(
+ 	struct device_node *port_node,
+ 	a_uint32_t port_id, a_uint32_t dev_id)
+ {
+-	struct device_node *scheduler_node;
+-	struct device_node *child;
++	struct device_node *scheduler_node __free(device_node) = NULL;
+ 
+-	scheduler_node = of_find_node_by_name(port_node, "l0scheduler");
++	scheduler_node = of_get_child_by_name(port_node, "l0scheduler");
+ 	if (!scheduler_node) {
+ 		SSDK_ERROR("Can't find l0scheduler node for port\n");
+ 		return;
+ 	}
+-	for_each_available_child_of_node(scheduler_node, child) {
++	for_each_available_child_of_node_scoped(scheduler_node, child) {
+ 		ssdk_dt_parse_l0_queue_cfg(dev_id, port_id, child,
+ 				"ucast_queue", "ucast_loop_pri");
+ 		ssdk_dt_parse_l0_queue_cfg(dev_id, port_id, child,
+@@ -545,16 +543,15 @@ static void ssdk_dt_parse_scheduler_resource(
+ 
+ static void ssdk_dt_parse_scheduler_cfg(a_uint32_t dev_id, struct device_node *switch_node)
+ {
+-	struct device_node *scheduler_node;
+-	struct device_node *child;
++	struct device_node *scheduler_node __free(device_node) = NULL;
+ 	a_uint32_t port_id = SSDK_MAX_PORT_NUM;
+ 
+-	scheduler_node = of_find_node_by_name(switch_node, "port_scheduler_resource");
++	scheduler_node = of_get_child_by_name(switch_node, "port_scheduler_resource");
+ 	if (!scheduler_node) {
+ 		SSDK_ERROR("cannot find port_scheduler_resource node\n");
+ 		return;
+ 	}
+-	for_each_available_child_of_node(scheduler_node, child) {
++	for_each_available_child_of_node_scoped(scheduler_node, child) {
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
+ 		if (!of_node_name_eq(child, "reserved")) {
+ #else
+@@ -572,12 +569,13 @@ static void ssdk_dt_parse_scheduler_cfg(a_uint32_t dev_id, struct device_node *s
+ 		ssdk_dt_parse_scheduler_resource(child, dev_id, port_id);
+ 	}
+ 
+-	scheduler_node = of_find_node_by_name(switch_node, "port_scheduler_config");
++	of_node_put(scheduler_node);
++	scheduler_node = of_get_child_by_name(switch_node, "port_scheduler_config");
+ 	if (!scheduler_node) {
+ 		SSDK_ERROR("cannot find port_scheduler_config node\n");
+ 		return ;
+ 	}
+-	for_each_available_child_of_node(scheduler_node, child) {
++	for_each_available_child_of_node_scoped(scheduler_node, child) {
+ 		if (of_property_read_u32(child, "port_id", &port_id)) {
+ 			SSDK_ERROR("error reading for port_id property!\n");
+ 			return;
+@@ -608,10 +606,29 @@ static struct device_node *ssdk_dt_get_mdio_node(a_uint32_t dev_id)
+ 	return mdio_node;
+ }
+ 
+-static sw_error_t ssdk_dt_parse_phy_info(struct device_node *switch_node, a_uint32_t dev_id,
+-		ssdk_init_cfg *cfg)
++/* Hold one reference per distinct MDIO bus until ssdk_free_priv(). */
++static sw_error_t ssdk_dt_add_bus(a_uint32_t dev_id, struct device_node *node,
++		a_uint32_t *index)
++{
++	struct mii_bus *bus = of_mdio_find_bus(node);
++	sw_error_t rv;
++
++	if (!bus)
++		return SW_NOT_FOUND;
++	*index = ssdk_miibus_index_get(dev_id, bus);
++	if (*index != SSDK_MII_INVALID_BUS_ID) {
++		put_device(&bus->dev);
++		return SW_OK;
++	}
++	rv = ssdk_miibus_add(dev_id, bus, index);
++	if (rv != SW_OK)
++		put_device(&bus->dev);
++	return rv;
++}
++
++static sw_error_t ssdk_dt_parse_phy_info(struct device_node *switch_node,
++		struct device_node *phy_info_node, a_uint32_t dev_id, ssdk_init_cfg *cfg)
+ {
+-	struct device_node *phy_info_node = NULL, *port_node = NULL;
+ 	a_uint32_t port_id = 0, phy_addr = 0, forced_speed = 0,
+ 		forced_duplex = 0, len = 0, miibus_index = 0;
+ 	const __be32 *paddr = NULL;
+@@ -629,14 +646,11 @@ static sw_error_t ssdk_dt_parse_phy_info(struct device_node *switch_node, a_uint
+ 	struct qca_phy_priv *priv = ssdk_phy_priv_data_get(dev_id);
+ 	phy_features_t phy_features = 0;
+ 
+-	phy_info_node = of_get_child_by_name(switch_node, "qcom,port_phyinfo");
+-	if (!phy_info_node) {
+-		return SW_NOT_FOUND;
+-	}
+-
+-	for_each_available_child_of_node(phy_info_node, port_node) {
+-		if (of_property_read_u32(port_node, "port_id", &port_id))
++	for_each_available_child_of_node_scoped(phy_info_node, port_node) {
++		if (of_property_read_u32(port_node, "port_id", &port_id) ||
++		    port_id >= SW_MAX_NR_PORT) {
+ 			return SW_BAD_VALUE;
++		}
+ 		if (!cfg->port_cfg.wan_bmp) {
+ 			cfg->port_cfg.wan_bmp = BIT(port_id);
+ 		} else {
+@@ -644,15 +658,26 @@ static sw_error_t ssdk_dt_parse_phy_info(struct device_node *switch_node, a_uint
+ 		}
+ 
+ 		/* initialize phy_addr in case of undefined dts field */
++		miibus_index = SSDK_MII_DEFAULT_BUS_ID;
+ 		mdio_node = of_parse_phandle(port_node, "mdiobus", 0);
++		if (!mdio_node)
++			mdio_node = of_parse_phandle(switch_node, "mdio-bus", 0);
+ 		if (!mdio_node)
+ 			mdio_node = ssdk_dt_get_mdio_node(dev_id);
+ 
+ 		if (mdio_node)
+ 		{
+-			ssdk_miibus_add(dev_id, of_mdio_find_bus(mdio_node), &miibus_index);
++			u32 reset_index = SSDK_PHY_RESET_GPIO_INDEX;
++
++			rv = ssdk_dt_add_bus(dev_id, mdio_node, &miibus_index);
++			if (rv != SW_OK) {
++				of_node_put(mdio_node);
++				return rv;
++			}
++			of_property_read_u32(port_node, "phy-reset-gpio-index", &reset_index);
+ 			phy_reset_gpio = of_get_named_gpio(mdio_node, "phy-reset-gpio",
+-				SSDK_PHY_RESET_GPIO_INDEX);
++				reset_index);
++			of_node_put(mdio_node);
+ 			if(phy_reset_gpio > 0)
+ 			{
+ 				hsl_port_phy_reset_gpio_set(dev_id, port_id,
+@@ -793,71 +818,41 @@ static sw_error_t
+ ssdk_dt_parse_default_mdio_bus(struct device_node *switch_node, a_uint32_t dev_id)
+ {
+ 	struct device_node *mdio_node = NULL;
+-	struct platform_device *mdio_plat = NULL;
+-	hsl_reg_mode reg_mode = HSL_REG_LOCAL_BUS;
+-	a_uint32_t miibus_index = 0;
+-	sw_error_t rv = SW_OK;
++	a_uint32_t miibus_index;
++	sw_error_t rv;
+ 
+-	if (switch_node) {
++	if (switch_node)
+ 		mdio_node = of_parse_phandle(switch_node, "mdio-bus", 0);
+-		if (mdio_node) {
+-			return ssdk_miibus_add(dev_id, of_mdio_find_bus(mdio_node),
+-				&miibus_index);
+-		}
+-	}
+-
+-	mdio_node = ssdk_dt_get_mdio_node(dev_id);
+-	if (!mdio_node) {
+-		SSDK_ERROR("can't find mdio node\n");
++	if (!mdio_node)
++		mdio_node = ssdk_dt_get_mdio_node(dev_id);
++	if (!mdio_node)
+ 		return SW_NOT_FOUND;
+-	}
+-
+-	mdio_plat = of_find_device_by_node(mdio_node);
+-	if (!mdio_plat) {
+-		SSDK_ERROR("cannot find platform device from mdio node\n");
+-		return SW_NOT_FOUND;
+-	}
+-
+-	if(reg_mode == HSL_REG_LOCAL_BUS) {
+-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,1,0))
+-		rv = ssdk_miibus_add(dev_id, dev_get_drvdata(&mdio_plat->dev), &miibus_index);
+-#else
+-		struct qca_mdio_data *mdio_data = NULL;
+-		mdio_data = dev_get_drvdata(&mdio_plat->dev);
+-		if (!mdio_data) {
+-			SSDK_ERROR("cannot get mdio_data reference from device data\n");
+-			return SW_NOT_FOUND;
+-		}
+-		rv = ssdk_miibus_add(dev_id, mdio_data->mii_bus, &miibus_index);
+-#endif
+-	}
+-	else
+-		rv = ssdk_miibus_add(dev_id, dev_get_drvdata(&mdio_plat->dev),
+-			&miibus_index);
+ 
++	rv = ssdk_dt_add_bus(dev_id, mdio_node, &miibus_index);
++	of_node_put(mdio_node);
+ 	return rv;
+ }
+ 
+-static void ssdk_dt_parse_mdio(a_uint32_t dev_id, struct device_node *switch_node,
++static sw_error_t ssdk_dt_parse_mdio(a_uint32_t dev_id, struct device_node *switch_node,
+ 		ssdk_init_cfg *cfg)
+ {
+ 	struct device_node *mdio_node = NULL;
++	struct device_node *phy_info_node __free(device_node) = NULL;
+ 	struct device_node *child = NULL;
+ 	a_uint32_t len = 0, i = 1;
+ 	const __be32 *phy_addr;
+ 	const __be32 *c45_phy;
+ 	phy_features_t phy_features = 0;
+ 
+-	/*parse the mdio bus*/
+-	if(!ssdk_is_emulation(dev_id)) {
+-		if (SW_OK != ssdk_dt_parse_default_mdio_bus(switch_node, dev_id)) {
+-			SSDK_ERROR("mdio bus parse failed!\n");
+-			return;
+-		}
++	if (!ssdk_is_emulation(dev_id) &&
++	    ssdk_dt_parse_default_mdio_bus(switch_node, dev_id) != SW_OK) {
++		SSDK_ERROR("mdio bus parse failed!\n");
++		return SW_NOT_FOUND;
+ 	}
+-	/* prefer to get phy info from ess-switch node */
+-	if (SW_OK == ssdk_dt_parse_phy_info(switch_node, dev_id, cfg))
+-		return;
++	/* Do not use an unrelated MDIO bus when parsing explicit port data fails. */
++	phy_info_node = of_get_child_by_name(switch_node, "qcom,port_phyinfo");
++	if (phy_info_node)
++		return ssdk_dt_parse_phy_info(switch_node, phy_info_node, dev_id, cfg);
+ 
+ 	mdio_node = of_find_node_by_name(NULL, "mdio");
+ 
+@@ -885,11 +880,13 @@ static void ssdk_dt_parse_mdio(a_uint32_t dev_id, struct device_node *switch_nod
+ 
+ 			i++;
+ 			if (i >= SW_MAX_NR_PORT) {
++				of_node_put(child);
+ 				break;
+ 			}
+ 		}
++		of_node_put(mdio_node);
+ 	}
+-	return;
++	return SW_OK;
+ }
+ 
+ static sw_error_t
+@@ -1313,6 +1310,7 @@ static sw_error_t ssdk_dt_get_switch_node(struct device_node **switch_node,
+ 	if (!of_device_is_available(*switch_node))
+ 	{
+ 		SSDK_WARN("ess-switch node[%s] is disabled\n", ess_switch_name);
++		of_node_put(*switch_node);
+ 		return SW_DISABLE;
+ 	}
+ 
+@@ -1336,6 +1334,10 @@ sw_error_t ssdk_dt_parse(ssdk_init_cfg *cfg, a_uint32_t num, a_uint32_t *dev_id)
+ 	else
+ 		*dev_id = be32_to_cpup(device_id);
+ 
++	if (*dev_id >= ssdk_dt_global.num_devices) {
++		of_node_put(switch_node);
++		return SW_BAD_PARAM;
++	}
+ 	ssdk_dt_priv = ssdk_dt_global.ssdk_dt_switch_nodes[*dev_id];
+ 	ssdk_dt_priv->device_id = *dev_id;
+ 	ssdk_dt_priv->ess_switch_flag = A_TRUE;
+@@ -1351,7 +1353,8 @@ sw_error_t ssdk_dt_parse(ssdk_init_cfg *cfg, a_uint32_t num, a_uint32_t *dev_id)
+ 	rv = ssdk_dt_parse_access_mode(switch_node, ssdk_dt_priv);
+ 	SW_RTN_ON_ERROR(rv);
+ 	ssdk_dt_parse_mac_mode(*dev_id, switch_node, cfg);
+-	ssdk_dt_parse_mdio(*dev_id, switch_node, cfg);
++	rv = ssdk_dt_parse_mdio(*dev_id, switch_node, cfg);
++	SW_RTN_ON_ERROR(rv);
+ 	ssdk_dt_parse_port_bmp(*dev_id, switch_node, cfg);
+ 	ssdk_dt_parse_interrupt(*dev_id, switch_node);
+ #if 0
+@@ -1389,6 +1392,11 @@ sw_error_t ssdk_dt_parse(ssdk_init_cfg *cfg, a_uint32_t num, a_uint32_t *dev_id)
+ 		ssdk_dt_parse_intf_mac();
+ 
+ 		ssdk_dt_priv->cmnblk_clk = of_clk_get_by_name(switch_node, "cmn_ahb_clk");
++		if (IS_ERR(ssdk_dt_priv->cmnblk_clk) &&
++		    of_device_is_compatible(switch_node, "qcom,ess-switch-ipq95xx")) {
++			SSDK_ERROR("Missing IPQ9574 common AHB clock\n");
++			return SW_NOT_FOUND;
++		}
+ 		if (!of_property_read_u32(switch_node, "tm_tick_mode", &mode))
+ 			ssdk_dt_priv->tm_tick_mode = mode;
+ 
+@@ -1463,8 +1471,14 @@ void ssdk_switch_device_num_exit(void)
+ 	a_uint32_t dev_id = 0;
+ 
+ 	for (dev_id = 0; dev_id < ssdk_dt_global.num_devices; dev_id++) {
+-		if (ssdk_dt_global.ssdk_dt_switch_nodes[dev_id])
+-			kfree(ssdk_dt_global.ssdk_dt_switch_nodes[dev_id]);
++		ssdk_dt_cfg *cfg = ssdk_dt_global.ssdk_dt_switch_nodes[dev_id];
++
++		if (cfg) {
++			if (!IS_ERR_OR_NULL(cfg->cmnblk_clk))
++				clk_put(cfg->cmnblk_clk);
++			of_node_put(cfg->of_node);
++			kfree(cfg);
++		}
+ 		ssdk_dt_global.ssdk_dt_switch_nodes[dev_id] = NULL;
+ 	}
+ 
+diff --git a/src/init/ssdk_init.c b/src/init/ssdk_init.c
+index cb198648..efe38e6c 100644
+--- a/src/init/ssdk_init.c
++++ b/src/init/ssdk_init.c
+@@ -2335,6 +2335,14 @@ static void ssdk_free_priv(void)
+ /*qca808x_start*/
+ 	for (dev_id = 0; dev_id < dev_num; dev_id++) {
+ 		if (qca_phy_priv_global[dev_id]) {
++			unsigned int i;
++
++			for (i = 0; i < SSDK_MII_BUS_MAX; i++) {
++				struct mii_bus *bus = qca_phy_priv_global[dev_id]->miibus[i];
++
++				if (bus)
++					put_device(&bus->dev);
++			}
+ 			kfree(qca_phy_priv_global[dev_id]);
+ 		}
+ 
+@@ -2451,10 +2459,16 @@ static int __init regi_init(void)
+ 		ssdk_cfg_default_init(&cfg);
+ /*qca808x_end*/
+ #if defined(CONFIG_OF) && (LINUX_VERSION_CODE >= KERNEL_VERSION(3,14,0))
+-		if(SW_DISABLE == ssdk_dt_parse(&cfg, num, &dev_id)) {
+-			SSDK_INFO("ess-switch node is unavalilable\n");
++		rv = ssdk_dt_parse(&cfg, num, &dev_id);
++		if (rv == SW_DISABLE) {
++			rv = 0;
+ 			continue;
+ 		}
++		if (rv != SW_OK) {
++			SSDK_ERROR("Invalid ESS switch configuration (%d)\n", rv);
++			rv = -EINVAL;
++			goto out;
++		}
+ #endif
+ 
+ 		/* device id is the array index */
+@@ -2578,6 +2592,9 @@ out:
+ 			SSDK_INFO("qca-%s module init, no device found!\n", SSDK_STR);
+ 		} else {
+ 			SSDK_INFO("qca-%s module init failed! (code: %d)\n", SSDK_STR, rv);
++#if defined(HPPE)
++			ssdk_gcc_clock_exit();
++#endif
+ 			ssdk_free_priv();
+ 		}
+ 	}
+diff --git a/src/init/ssdk_mht_clk.c b/src/init/ssdk_mht_clk.c
+index ff66538f..5918533e 100644
+--- a/src/init/ssdk_mht_clk.c
++++ b/src/init/ssdk_mht_clk.c
+@@ -746,16 +746,16 @@ sw_error_t ssdk_mht_clk_rate_get(a_uint32_t dev_id,
+ 	char clk_id[64] = {0};
+ 	a_bool_t bypass_en = A_FALSE;
+ 
+-	strlcpy(clk_id, clock_id, sizeof(clk_id));
++	strscpy(clk_id, clock_id, sizeof(clk_id));
+ 
+ 	ssdk_mht_port5_uniphy0_clk_src_get(dev_id, &bypass_en);
+ 	if (bypass_en == A_TRUE) {
+ 		if (strncasecmp(clock_id, MHT_MAC5_TX_UNIPHY0_CLK,
+ 					strlen(MHT_MAC5_TX_UNIPHY0_CLK)) == 0)
+-			strlcpy(clk_id, MHT_MAC4_RX_CLK, sizeof(clk_id));
++			strscpy(clk_id, MHT_MAC4_RX_CLK, sizeof(clk_id));
+ 		else if (strncasecmp(clock_id, MHT_MAC5_RX_UNIPHY0_CLK,
+ 					strlen(MHT_MAC5_RX_UNIPHY0_CLK)) == 0)
+-			strlcpy(clk_id, MHT_MAC4_TX_CLK, sizeof(clk_id));
++			strscpy(clk_id, MHT_MAC4_TX_CLK, sizeof(clk_id));
+ 	}
+ 
+ 	clk = ssdk_mht_clk_find(clk_id);
+diff --git a/src/init/ssdk_plat.c b/src/init/ssdk_plat.c
+index dea6bb4c..88032f81 100644
+--- a/src/init/ssdk_plat.c
++++ b/src/init/ssdk_plat.c
+@@ -289,127 +289,81 @@ static void qca_mii_reg_convert(a_uint32_t dev_id, a_uint32_t *reg)
+ 	}
+ }
+ 
+-#if IS_ENABLED(CONFIG_MDIO_BITBANG)
+-sw_error_t qca_bitbang_mii_raw_read_try(struct mii_bus *bus,
+-				     a_uint32_t reg, a_uint32_t *val)
+-{
+-	struct mdiobb_ctrl *gpio_priv = bus->priv;
+-
+-	if (strncmp(bus->id, "gpio", strlen("gpio")))
+-		return SW_NOT_FOUND;
+-
+-	if (gpio_priv && gpio_priv->sw_read) {
+-		*val = gpio_priv->sw_read(bus, reg);
+-		return SW_OK;
+-	}
+-
+-	return SW_FAIL;
+-}
+-
+-sw_error_t qca_bitbang_mii_raw_write_try(struct mii_bus *bus,
+-				      a_uint32_t reg, a_uint32_t val)
++/*
++ * Use public Clause 22 operations, not QSDK-only bus->priv callbacks.
++ * The caller holds mdio_lock across address selection and both halves.
++ * QCA8337 uses a 10-bit page and 16-bit word addressing. QCA8386
++ * selects a 16-bit page with a switch number, then addresses bytes.
++ */
++static sw_error_t ssdk_switch_xfer(struct mii_bus *bus, u32 reg, u32 *val, bool write)
+ {
+-	struct mdiobb_ctrl *gpio_priv = bus->priv;
++	u32 type = reg & SSDK_SWITCH_REG_TYPE_MASK;
++	u16 page, page_port, page_reg, data_port, low, high;
++	int ret, lo, hi;
+ 
+-	if (strncmp(bus->id, "gpio", strlen("gpio")))
+-		return SW_NOT_FOUND;
++	if (!bus || !val || !bus->write || (!write && !bus->read))
++		return SW_BAD_PTR;
+ 
+-	if (gpio_priv && gpio_priv->sw_write) {
+-		gpio_priv->sw_write(bus, reg, val);
+-		return SW_OK;
++	if (type == SSDK_SWITCH_REG_TYPE_QCA8337) {
++		page_port = 0x18;
++		page_reg = 0;
++		page = (reg >> 9) & 0x3ff;
++		data_port = 0x10 | ((reg >> 6) & 7);
++		low = (reg >> 1) & 0x1e;
++		high = low + 1;
++	} else if (type == SSDK_SWITCH_REG_TYPE_QCA8386) {
++		page_port = 0x18;
++		page_reg = (reg >> 24) & 0x1f;
++		page = (reg >> 8) & 0xffff;
++		data_port = 0x10 | ((reg >> 5) & 7);
++		low = reg & 0x1c;
++		high = low + 2;
++	} else {
++		return SW_NOT_SUPPORTED;
+ 	}
+ 
+-	return SW_FAIL;
+-}
+-
+-sw_error_t qca_bitbang_mii_raw_update_try(struct mii_bus *bus, a_uint32_t reg,
+-					  a_uint32_t clear, a_uint32_t set)
+-{
+-	struct mdiobb_ctrl *gpio_priv = bus->priv;
+-
+-	if (strncmp(bus->id, "gpio", strlen("gpio")))
+-		return SW_NOT_FOUND;
++	ret = __mdiobus_write(bus, page_port, page_reg, page);
++	if (ret < 0)
++		return SW_FAIL;
++	if (type == SSDK_SWITCH_REG_TYPE_QCA8337)
++		udelay(100);
+ 
+-	if (gpio_priv && gpio_priv->sw_read && gpio_priv->sw_write) {
+-		a_uint32_t val;
+-
+-		val = gpio_priv->sw_read(bus, reg);
+-		val &= ~clear;
+-		val |= set;
+-		gpio_priv->sw_write(bus, reg, val);
+-
+-		return SW_OK;
++	if (write) {
++		ret = __mdiobus_write(bus, data_port, low, (u16)*val);
++		if (ret >= 0)
++			ret = __mdiobus_write(bus, data_port, high, *val >> 16);
++	} else {
++		lo = __mdiobus_read(bus, data_port, low);
++		hi = lo < 0 ? lo : __mdiobus_read(bus, data_port, high);
++		ret = hi;
++		if (ret >= 0)
++			*val = (u32)hi << 16 | (u16)lo;
+ 	}
+ 
+-	return SW_FAIL;
++	if (type == SSDK_SWITCH_REG_TYPE_QCA8337 &&
++	    __mdiobus_write(bus, page_port, page_reg, 0x200) < 0)
++		return SW_FAIL;
++	return ret < 0 ? SW_FAIL : SW_OK;
+ }
+-#endif
+ 
+ sw_error_t qca_mii_raw_read(struct mii_bus *bus, a_uint32_t reg, a_uint32_t *val)
+ {
+-	struct qca_mdio_data *mdio_priv = bus->priv;
+-
+-#if IS_ENABLED(CONFIG_MDIO_BITBANG)
+-	sw_error_t rv = SW_OK;
+-
+-	rv = qca_bitbang_mii_raw_read_try(bus, reg, val);
+-	if (rv == SW_OK)
+-		return rv;
+-#endif
+-
+-	if (mdio_priv && mdio_priv->sw_read) {
+-		*val = mdio_priv->sw_read(bus, reg);
+-		return SW_OK;
+-	}
+-
+-	return SW_FAIL;
++	return ssdk_switch_xfer(bus, reg, val, false);
+ }
+ 
+ sw_error_t qca_mii_raw_write(struct mii_bus *bus, a_uint32_t reg, a_uint32_t val)
+ {
+-	struct qca_mdio_data *mdio_priv = bus->priv;
+-
+-#if IS_ENABLED(CONFIG_MDIO_BITBANG)
+-	sw_error_t rv = SW_OK;
+-
+-	rv = qca_bitbang_mii_raw_write_try(bus, reg, val);
+-	if (rv == SW_OK)
+-		return rv;
+-#endif
+-
+-	if (mdio_priv && mdio_priv->sw_write) {
+-		mdio_priv->sw_write(bus, reg, val);
+-		return SW_OK;
+-	}
+-
+-	return SW_FAIL;
++	return ssdk_switch_xfer(bus, reg, &val, true);
+ }
+ 
+ sw_error_t qca_mii_raw_update(struct mii_bus *bus, a_uint32_t reg,
+ 		a_uint32_t clear, a_uint32_t set)
+ {
+-	struct qca_mdio_data *mdio_priv = bus->priv;
++	u32 val;
++	sw_error_t rv = qca_mii_raw_read(bus, reg, &val);
+ 
+-#if IS_ENABLED(CONFIG_MDIO_BITBANG)
+-	sw_error_t rv = SW_OK;
+-
+-	rv = qca_bitbang_mii_raw_update_try(bus, reg, clear, set);
+-	if (rv == SW_OK)
+-		return rv;
+-#endif
+-
+-	if (mdio_priv && mdio_priv->sw_read && mdio_priv->sw_write) {
+-		a_uint32_t val;
+-
+-		val = mdio_priv->sw_read(bus, reg);
+-		val &= ~clear;
+-		val |= set;
+-		mdio_priv->sw_write(bus, reg, val);
+-
+-		return SW_OK;
+-	}
+-
+-	return SW_FAIL;
++	SW_RTN_ON_ERROR(rv);
++	return qca_mii_raw_write(bus, reg, (val & ~clear) | set);
+ }
+ 
+ a_uint32_t __qca_mii_read(a_uint32_t dev_id, a_uint32_t reg)
+@@ -447,8 +401,7 @@ int __qca_mii_update(a_uint32_t dev_id, a_uint32_t reg, a_uint32_t mask, a_uint3
+ 		return -1;
+ 
+ 	qca_mii_reg_convert(dev_id, &reg);
+-	qca_mii_raw_update(bus, reg, mask, val);
+-	return 0;
++	return qca_mii_raw_update(bus, reg, mask, val);
+ }
+ 
+ a_uint32_t qca_mii_read(a_uint32_t dev_id, a_uint32_t reg)
+@@ -484,6 +437,7 @@ void qca_mii_write(a_uint32_t dev_id, a_uint32_t reg, a_uint32_t val)
+ 
+ int qca_mii_update(a_uint32_t dev_id, a_uint32_t reg, a_uint32_t mask, a_uint32_t val)
+ {
++	int ret;
+ 	struct mii_bus *bus = NULL;
+ 
+ 	bus = ssdk_miibus_get(dev_id, SSDK_MII_DEFAULT_BUS_ID);
+@@ -492,10 +446,10 @@ int qca_mii_update(a_uint32_t dev_id, a_uint32_t reg, a_uint32_t mask, a_uint32_
+ 
+ 	mutex_lock(&bus->mdio_lock);
+ 	qca_mii_reg_convert(dev_id, &reg);
+-	qca_mii_raw_update(bus, reg, mask, val);
++	ret = qca_mii_raw_update(bus, reg, mask, val);
+ 	mutex_unlock(&bus->mdio_lock);
+ 
+-	return 0;
++	return ret;
+ }
+ 
+ #if defined(SSDK_PCIE_BUS)
+@@ -744,6 +698,7 @@ a_uint32_t ssdk_miibus_index_get(a_uint32_t dev_id, struct mii_bus *miibus)
+ 	return SSDK_MII_INVALID_BUS_ID;
+ }
+ /*qca808x_end*/
++#ifdef MHT
+ sw_error_t ssdk_miibus_freq_get(a_uint32_t dev_id, a_uint32_t index,
+ 	a_uint32_t *freq)
+ {
+@@ -788,6 +743,8 @@ sw_error_t ssdk_miibus_freq_set(a_uint32_t dev_id, a_uint32_t index,
+ 	return SW_OK;
+ }
+ 
++#endif /* MHT */
++
+ static ssize_t ssdk_dev_id_get(struct device *dev,
+ 		struct device_attribute *attr,
+ 		char *buf)
+@@ -1610,7 +1567,12 @@ ssdk_plat_init(ssdk_init_cfg *cfg, a_uint32_t dev_id)
+ 		} else if (!IS_ERR(cmn_clk)) {
+ #if defined(HPPE) || defined(MP)
+ 			/* clock ID cmn_ahb_clk defined in DTS */
+-			ssdk_gcc_clock_init();
++			int err = ssdk_gcc_clock_init();
++
++			if (err) {
++				ssdk_plat_exit(dev_id);
++				return err;
++			}
+ #endif
+ 		}
+ 
+diff --git a/src/ref/ref_uci.c b/src/ref/ref_uci.c
+index dc87e4f2..71001d32 100644
+--- a/src/ref/ref_uci.c
++++ b/src/ref/ref_uci.c
+@@ -13726,8 +13726,8 @@ static int name_transfer(char *name, char *module, char *cmd)
+         }
+ 
+         if(i<len) {
+-		strlcpy(module, name, i+1);
+-		strlcpy(cmd, p, COMMAND_NAME_MAX_LEN);
++		strscpy(module, name, i+1);
++		strscpy(cmd, p, COMMAND_NAME_MAX_LEN);
+ 		return 0;
+         }
+ 
+diff --git a/src/shell_lib/shell_io.c b/src/shell_lib/shell_io.c
+index a44d82ee..8fbaef73 100644
+--- a/src/shell_lib/shell_io.c
++++ b/src/shell_lib/shell_io.c
+@@ -951,16 +951,16 @@ cmd_sscanf(const char *buf, const char *fmt, void *arg_val)
+ 	if(buf[0] == '0' && (buf[1] == 'x' || buf[1] == 'X'))
+ 	{
+ 		if(!fmt)
+-			strlcpy(fmt_tmp, "%x", sizeof(fmt_tmp));
++			strscpy(fmt_tmp, "%x", sizeof(fmt_tmp));
+ 		else
+ 		{
+ 			if(strspn(fmt, "%lLxXhH") != strlen(fmt))
+ 				return SW_BAD_VALUE;
+ 			if(fmt[0] == '%' && ((fmt[1] == 'l' || fmt[1] == 'L') &&
+ 				(fmt[2] == 'l' || fmt[2] == 'L')))
+-				strlcpy(fmt_tmp, "%llx", sizeof(fmt_tmp));
++				strscpy(fmt_tmp, "%llx", sizeof(fmt_tmp));
+ 			else
+-				strlcpy(fmt_tmp, fmt, sizeof(fmt_tmp));
++				strscpy(fmt_tmp, fmt, sizeof(fmt_tmp));
+ 		}
+ 	}
+ 	else
+@@ -968,16 +968,16 @@ cmd_sscanf(const char *buf, const char *fmt, void *arg_val)
+ 		if(strspn(buf, "1234567890") != strlen(buf))
+ 			return SW_BAD_VALUE;
+ 		if(!fmt)
+-			strlcpy(fmt_tmp, "%d", sizeof(fmt_tmp));
++			strscpy(fmt_tmp, "%d", sizeof(fmt_tmp));
+ 		else
+ 		{
+ 			if(strspn(fmt, "%lLdD") != strlen(fmt))
+ 				return SW_BAD_VALUE;
+ 			if(fmt[0] == '%' && ((fmt[1] == 'l' || fmt[1] == 'L') &&
+ 				(fmt[2] == 'l' || fmt[2] == 'L')))
+-				strlcpy(fmt_tmp, "%lld", sizeof(fmt_tmp));
++				strscpy(fmt_tmp, "%lld", sizeof(fmt_tmp));
+ 			else
+-				strlcpy(fmt_tmp, fmt, sizeof(fmt_tmp));
++				strscpy(fmt_tmp, fmt, sizeof(fmt_tmp));
+ 		}
+ 	}
+ 	if(sscanf(buf, fmt_tmp, arg_val) != 1)
+@@ -2736,7 +2736,7 @@ cmd_data_check_portmap(char *cmdstr, fal_pbmp_t * val, a_uint32_t size)
+         return SW_OK;
+     }
+ 
+-    strlcpy(tmp_str, cmdstr, sizeof(tmp_str));
++    strscpy(tmp_str, cmdstr, sizeof(tmp_str));
+     tmp = (void *) strsep(&cmdstr, ",");
+     while (tmp)
+     {
+@@ -12838,7 +12838,7 @@ cmd_data_check_tunnel_encap_entry(char *cmd_str, fal_tunnel_encap_cfg_t *arg_val
+ 						break;
+ 					}
+ 					/* copy 2 chars from cmd */
+-					strlcpy(cmd_byte, cmd, sizeof(cmd_byte));
++					strscpy(cmd_byte, cmd, sizeof(cmd_byte));
+ 					sscanf(cmd_byte, "%hhx",
+ 						&(entry.pkt_header.pkt_header_data[bytes]));
+ 					cmd += 2;

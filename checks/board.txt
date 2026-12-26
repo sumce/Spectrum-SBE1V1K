@@ -1,0 +1,25 @@
+Base OpenWrt v25.12.7 revision 9b2171e9c4934faed2e074f9075c26686b55b505
+Patches checked sequentially in an isolated copy of the official board target
+Base board -> openwrt-radio.patch -> optional-cma.patch (optional, distinct build)
+Linux 6.12.122, OpenWrt generic+target patches, gcc -E and kernel scripts/dtc/dtc
+PASS: SBE1V1K, QSDK 12.5 4x DP + MDIO, 42 EDMA IRQs, 28 TX descriptors, no native PPE, NOR/NAND/eMMC off
+PASS: SBE1V1K 3x PCIe with PHY, BDF variants 1/4/2, WSI ring and pcie2 controller, TZAPP reserved
+Default DTB DTC warnings (no new radio node warnings): 9
+Default board DTB checksum
+f2c6e1dd8fb54d43e08122870620535496b33b863de34e5572bb2afe204be838  ipq9574-sbe1v1k.dtb
+PASS: synthetic ART windows, permissions, GPT/empty/duplicate/overwrite rejection
+PASS: simulated initramfs hold, model gate, PCI, BDF and hash rejection, staging and release
+Optional CMA patch in separate copy
+PASS: SBE1V1K, QSDK 12.5 4x DP + MDIO, 42 EDMA IRQs, 28 TX descriptors, no native PPE, NOR/NAND/eMMC off
+PASS: reusable board-specific DMA CMA pool, 256 MiB
+PASS: SBE1V1K 3x PCIe with PHY, BDF variants 1/4/2, WSI ring and pcie2 controller, TZAPP reserved
+CONFIG_CMA=y
+CONFIG_DMA_CMA=y
+CONFIG_CMA_SIZE_MBYTES=0
+CONFIG_CMA_ALIGNMENT=8
+Patch and helper checksums
+696f93a89983aa0735aba6f1f03c3e1227d53db6f173aa676f747dddd6f25e85  openwrt-radio.patch
+0086346946dac249787147f556308cb5a8c08862fcd836489d2834524ae305ab  optional-cma.patch
+a3f27f362fa042c62b4ac51c8cb6a5ebfa995ac0aacee6a5dc5931487b3b805a  extract-sbe1v1k-cal.py
+73fe2a5b5c460eab09939db9d2903352cfe46f6989f97ac7ebd31875829d4cd9  check-dtb-radio.py
+Static tests plus synthetic filesystem checks only. No actual radio calibration or hardware tests.

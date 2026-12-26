@@ -1,0 +1,2024 @@
+diff --git a/clients/bridge/nss_ppe_bridge_mgr.c b/clients/bridge/nss_ppe_bridge_mgr.c
+index 6fbd134..c53fad8 100644
+--- a/clients/bridge/nss_ppe_bridge_mgr.c
++++ b/clients/bridge/nss_ppe_bridge_mgr.c
+@@ -199,7 +199,7 @@ static int nss_ppe_bridge_mgr_bridge_vlan_interfaces_get(struct nss_ppe_bridge_m
+  * nss_ppe_bridge_mgr_vlan_over_bridge_notfication()
+  *	API for incrementing and decrementing the number of VLAN over bridge interfaces present in the bridge
+  */
+-bool nss_ppe_bridge_mgr_vlan_over_bridge_notfication(struct net_device *bridge_dev,
++static bool nss_ppe_bridge_mgr_vlan_over_bridge_notfication(struct net_device *bridge_dev,
+ 						     enum nss_ppe_vlan_mgr_vlan br_action)
+ {
+ 	struct nss_ppe_bridge_mgr_pvt *b_pvt;
+@@ -916,8 +916,8 @@ static struct notifier_block nss_ppe_bridge_mgr_fdb_update_notifier = {
+  * nss_ppe_bridge_mgr_wan_inf_add_handler
+  *	Marks an interface as a WAN interface for special handling by bridge.
+  */
+-static int nss_ppe_bridge_mgr_wan_intf_add_handler(struct ctl_table *table,
+-						int write, void __user *buffer,
++static int nss_ppe_bridge_mgr_wan_intf_add_handler(const struct ctl_table *table,
++						int write, void *buffer,
+ 						size_t *lenp, loff_t *ppos)
+ {
+ 	struct net_device *dev;
+@@ -964,8 +964,8 @@ static int nss_ppe_bridge_mgr_wan_intf_add_handler(struct ctl_table *table,
+  * nss_ppe_bridge_mgr_wan_inf_del_handler
+  *	Un-marks an interface as a WAN interface.
+  */
+-static int nss_ppe_bridge_mgr_wan_intf_del_handler(struct ctl_table *table,
+-						int write, void __user *buffer,
++static int nss_ppe_bridge_mgr_wan_intf_del_handler(const struct ctl_table *table,
++						int write, void *buffer,
+ 						size_t *lenp, loff_t *ppos)
+ {
+ 	struct net_device *dev;
+@@ -1011,26 +1011,6 @@ static int nss_ppe_bridge_mgr_wan_intf_del_handler(struct ctl_table *table,
+ 	return ret;
+ }
+ 
+-/*
+- * nss_ppe_bridge_mgr_fdb_handler
+- *	disable/enable the PPE fdb.
+- */
+-static int nss_ppe_bridge_mgr_fdb_handler(struct ctl_table *table,
+-						int write, void __user *buffer,
+-						size_t *lenp, loff_t *ppos)
+-{
+-	int ret = 0;
+-
+-	ret = proc_dointvec(table, write, buffer, lenp, ppos);
+-	if (ret)
+-		return ret;
+-
+-	if (!write)
+-		return ret;
+-
+-	return ret;
+-}
+-
+ static struct ctl_table nss_ppe_bridge_mgr_table[] = {
+ 	{
+ 		.procname	= "add_wanif",
+@@ -1049,11 +1029,10 @@ static struct ctl_table nss_ppe_bridge_mgr_table[] = {
+ 	{
+ 		.procname	= "fdb_disabled",
+ 		.data           = &fdb_disabled,
+-		.maxlen         = sizeof(int),
++		.maxlen         = sizeof(fdb_disabled),
+ 		.mode           = 0644,
+-		.proc_handler   = &nss_ppe_bridge_mgr_fdb_handler,
+-	},
+-	{ }
++		.proc_handler   = proc_dobool,
++	}
+ };
+ 
+ /*
+diff --git a/clients/vlan/nss_ppe_vlan_mgr.c b/clients/vlan/nss_ppe_vlan_mgr.c
+index 7bebc4b..441cd61 100644
+--- a/clients/vlan/nss_ppe_vlan_mgr.c
++++ b/clients/vlan/nss_ppe_vlan_mgr.c
+@@ -582,7 +582,7 @@ free_iface:
+  * nss_ppe_vlan_mgr_untag_and_send()
+  *	Untag exception packet and send it to stack.
+  */
+-bool nss_ppe_vlan_mgr_vp_src_exception(struct ppe_vp_cb_info *info, void *cb_data)
++static bool nss_ppe_vlan_mgr_vp_src_exception(struct ppe_vp_cb_info *info, void *cb_data)
+ {
+ 	struct sk_buff *skb = info->skb;
+ 	struct net_device *real_dev;
+@@ -618,7 +618,7 @@ bool nss_ppe_vlan_mgr_vp_src_exception(struct ppe_vp_cb_info *info, void *cb_dat
+  * nss_ppe_vlan_mgr_vp_dst_exception()
+  *	Free the exception packet received from destination VP callback.
+  */
+-bool nss_ppe_vlan_mgr_vp_dst_exception(struct ppe_vp_cb_info *info, void *cb_data)
++static bool nss_ppe_vlan_mgr_vp_dst_exception(struct ppe_vp_cb_info *info, void *cb_data)
+ {
+ 	struct sk_buff *skb = info->skb;
+ 
+@@ -1785,8 +1785,8 @@ static int nss_ppe_vlan_mgr_over_bond_join_bridge(struct nss_vlan_pvt *v, struct
+  * nss_ppe_vlan_mgr_tpid_proc_handler()
+  *	Sets customer TPID and service TPID
+  */
+-static int nss_ppe_vlan_mgr_tpid_proc_handler(struct ctl_table *ctl,
+-					  int write, void __user *buffer,
++static int nss_ppe_vlan_mgr_tpid_proc_handler(const struct ctl_table *ctl,
++					  int write, void *buffer,
+ 					  size_t *lenp, loff_t *ppos)
+ {
+ 	int ret = proc_dointvec(ctl, write, buffer, lenp, ppos);
+@@ -1813,8 +1813,7 @@ static struct ctl_table nss_vlan_table[] = {
+ 		.maxlen		= sizeof(int),
+ 		.mode		= 0644,
+ 		.proc_handler	= &nss_ppe_vlan_mgr_tpid_proc_handler,
+-	},
+-	{ }
++	}
+ };
+ 
+ /*
+@@ -2356,7 +2355,7 @@ EXPORT_SYMBOL(nss_ppe_vlan_mgr_get_real_dev);
+  * nss_ppe_vlan_mgr_exit_module()
+  *	vlan_mgr module exit function
+  */
+-void __exit nss_ppe_vlan_mgr_exit_module(void)
++static void __exit nss_ppe_vlan_mgr_exit_module(void)
+ {
+ 	unregister_netdevice_notifier(&nss_ppe_vlan_mgr_netdevice_nb);
+ 
+@@ -2371,7 +2370,7 @@ void __exit nss_ppe_vlan_mgr_exit_module(void)
+  * nss_ppe_vlan_mgr_init_module()
+  *	vlan_mgr module init function
+  */
+-int __init nss_ppe_vlan_mgr_init_module(void)
++static int __init nss_ppe_vlan_mgr_init_module(void)
+ {
+ 	int idx;
+ 	int len, i;
+diff --git a/drv/ppe_drv/ppe_drv.c b/drv/ppe_drv/ppe_drv.c
+index 330b414..f1d9269 100755
+--- a/drv/ppe_drv/ppe_drv.c
++++ b/drv/ppe_drv/ppe_drv.c
+@@ -334,7 +334,7 @@ static bool ppe_drv_phy_port_base_queue_init(struct ppe_drv *p)
+  * ppe_drv_fse_feature_enable()
+  *	Enable PPE FSE feature
+  */
+-void ppe_drv_fse_feature_enable()
++void ppe_drv_fse_feature_enable(void)
+ {
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+ 
+@@ -348,7 +348,7 @@ EXPORT_SYMBOL(ppe_drv_fse_feature_enable);
+  * ppe_drv_fse_feature_disable()
+  *	Disable PPE FSE feature
+  */
+-void ppe_drv_fse_feature_disable()
++void ppe_drv_fse_feature_disable(void)
+ {
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+ 
+@@ -606,7 +606,7 @@ EXPORT_SYMBOL(ppe_drv_fse_ops_register);
+  * ppe_drv_get_dentry()
+  *	Get PPE driver debugfs dentry
+  */
+-struct dentry *ppe_drv_get_dentry()
++struct dentry *ppe_drv_get_dentry(void)
+ {
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+ 	return p->dentry;
+@@ -658,13 +658,15 @@ static bool ppe_drv_confgiure_ucast_prio_map_tbl(struct ppe_drv *p, uint8_t prof
+ static int ppe_drv_probe(struct platform_device *pdev)
+ {
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+-	struct device_node *np;
+-	fal_ppe_tbl_caps_t cap;
++	struct device_node *np = pdev->dev.of_node;
++	fal_ppe_tbl_caps_t cap = {0};
++	int ret = -ENOMEM;
+ 	int i = 0;
+ 
+-	np = of_node_get(pdev->dev.of_node);
+-
+-	fal_ppe_capacity_get(PPE_DRV_SWITCH_ID, &cap);
++	if (fal_ppe_capacity_get(PPE_DRV_SWITCH_ID, &cap) != SW_OK ||
++	    !cap.flow_caps || cap.port_caps < PPE_DRV_PORTS_MAX) {
++		return dev_err_probe(&pdev->dev, -ENODEV, "SSDK PPE tables unavailable\n");
++	}
+ 
+ 	/*
+ 	 * Fill number of table entries
+@@ -774,11 +776,13 @@ static int ppe_drv_probe(struct platform_device *pdev)
+ 
+ 	if (!ppe_drv_phy_port_base_queue_init(p)) {
+ 		ppe_drv_warn("%p: failed to initialize physical port base queue\n", p);
++		ret = -EIO;
+ 		goto fail;
+ 	}
+ 
+ 	if (!ppe_drv_confgiure_ucast_prio_map_tbl(p, PPE_DRV_REDIR_PROFILE_ID, ppe_drv_redir_prio_map)) {
+ 		ppe_drv_warn("%p: failed to configure ucast priority class setting\n", p);
++		ret = -EIO;
+ 		goto fail;
+ 	}
+ 
+@@ -902,7 +906,17 @@ static int ppe_drv_probe(struct platform_device *pdev)
+ 	ppe_drv_flow_dump_init(p->dentry);
+ 	ppe_drv_if_map_init(p->dentry);
+ 
+-	return of_platform_populate(np, NULL, NULL, &pdev->dev);
++	ret = of_platform_populate(np, NULL, NULL, &pdev->dev);
++	if (!ret) {
++		platform_set_drvdata(pdev, p);
++		return 0;
++	}
++
++	of_platform_depopulate(&pdev->dev);
++	timer_shutdown_sync(&p->hw_flow_stats_timer);
++	ppe_drv_flow_dump_exit();
++	ppe_drv_if_map_exit();
++	ppe_drv_stats_debugfs_exit();
+ 
+ fail:
+ 
+@@ -1020,21 +1034,22 @@ fail:
+ 	}
+ #endif
+ 
+-	ppe_drv_flow_dump_exit();
+-	ppe_drv_if_map_exit();
+-
+-	return -1;
++	return ret;
+ }
+ 
+ /*
+  * ppe_drv_remove()
+  *	remove the ppe driver
+  */
+-static int ppe_drv_remove(struct platform_device *pdev)
++static void ppe_drv_remove(struct platform_device *pdev)
+ {
+ 	struct ppe_drv *p = platform_get_drvdata(pdev);
+ 	int i = 0;
+ 
++	of_platform_depopulate(&pdev->dev);
++	timer_shutdown_sync(&p->hw_flow_stats_timer);
++	ppe_drv_flow_dump_exit();
++	ppe_drv_if_map_exit();
+ 	ppe_drv_stats_debugfs_exit();
+ 
+ 	for (i = 0; i <  PPE_DRV_PORT_SRC_PROFILE_MAX; i++) {
+@@ -1163,10 +1178,6 @@ static int ppe_drv_remove(struct platform_device *pdev)
+ 	}
+ #endif
+ 
+-	ppe_drv_flow_dump_exit();
+-	ppe_drv_if_map_exit();
+-
+-	return 0;
+ }
+ 
+ /*
+@@ -1235,7 +1246,6 @@ static struct notifier_block nss_ppe_netdevice __read_mostly = {
+  *	platform device instance
+  */
+ static struct platform_driver ppe_drv_platform = {
+-	.probe		= ppe_drv_probe,
+ 	.remove		= ppe_drv_remove,
+ 	.driver		= {
+ 		.owner	= THIS_MODULE,
+@@ -1293,14 +1303,13 @@ static void ppe_drv_set_ppe_if_bm_to_port(void)
+ {
+ 	struct ppe_drv_port *drv_port = NULL;
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+-	unsigned int if_bit_count = __builtin_popcount(PPE_DRV_PORT_OFFLOAD_MAX_VAL);
+ 	uint32_t i;
+ 
+ 	spin_lock_bh(&p->lock);
+-	for (i = 1; i <= if_bit_count; i++) {
+-		drv_port = ppe_drv_port_from_port_num(i);
+-		if (!drv_port) {
+-			ppe_drv_warn("failed in getting drv port from %d port\n", i);
++	for (i = PPE_DRV_PHY_ETH_PORT_START; i <= PPE_DRV_PHY_ETH_PORT_MAX; i++) {
++		/* DP nodes need not cover every PPE port (SBE1V1K uses 3-6). */
++		drv_port = &p->port[i];
++		if (!kref_read(&drv_port->ref_cnt)) {
+ 			continue;
+ 		}
+ 
+@@ -1317,8 +1326,8 @@ static void ppe_drv_set_ppe_if_bm_to_port(void)
+  * ppe_drv_if_bm_to_offload_handler()
+  *	API to configure the interface bitmask where the offload is enabled
+  */
+-static int ppe_drv_if_bm_to_offload_handler(struct ctl_table *table, int write,
+-		void __user *buffer, size_t *lenp, loff_t *ppos)
++static int ppe_drv_if_bm_to_offload_handler(const struct ctl_table *table, int write,
++		void *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+ 	uint32_t current_value;
+@@ -1351,14 +1360,14 @@ static int ppe_drv_if_bm_to_offload_handler(struct ctl_table *table, int write,
+  * ppe_drv_disable_port_mtu_check_handler()
+  * 	Set disable port mtu config
+  */
+-static int ppe_drv_disable_port_mtu_check_handler(struct ctl_table *table,
+-						int write, void __user *buffer,
++static int ppe_drv_disable_port_mtu_check_handler(const struct ctl_table *table,
++						int write, void *buffer,
+ 						size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+ 
+-	ret = proc_dointvec(table, write, buffer, lenp, ppos);
++	ret = proc_dobool(table, write, buffer, lenp, ppos);
+ 
+ 	if (!write) {
+ 		return ret;
+@@ -1374,14 +1383,14 @@ static int ppe_drv_disable_port_mtu_check_handler(struct ctl_table *table,
+  * ppe_drv_eth2eth_offload_if_bitmap_handler()
+  * 	Set eth to eth offload with if bitmap config
+  */
+-static int ppe_drv_eth2eth_offload_if_bitmap_handler(struct ctl_table *table,
+-						int write, void __user *buffer,
++static int ppe_drv_eth2eth_offload_if_bitmap_handler(const struct ctl_table *table,
++						int write, void *buffer,
+ 						size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+ 
+-	ret = proc_dointvec(table, write, buffer, lenp, ppos);
++	ret = proc_dobool(table, write, buffer, lenp, ppos);
+ 
+ 	if (!write) {
+ 		return ret;
+@@ -1397,8 +1406,8 @@ static int ppe_drv_eth2eth_offload_if_bitmap_handler(struct ctl_table *table,
+  * ppe_drv_static_dbg_level_handler()
+  *	Set static debug level for ppe-driver.
+  */
+-static int ppe_drv_static_dbg_level_handler(struct ctl_table *table,
+-					int write, void __user *buffer,
++static int ppe_drv_static_dbg_level_handler(const struct ctl_table *table,
++					int write, void *buffer,
+ 					size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+@@ -1442,8 +1451,8 @@ static int ppe_drv_static_dbg_level_handler(struct ctl_table *table,
+  * ppe_drv_upstream_dev_handler()
+  *      Set upstream device.
+  */
+-static int ppe_drv_upstream_dev_handler(struct ctl_table *table,
+-		int write, void __user *buffer,
++static int ppe_drv_upstream_dev_handler(const struct ctl_table *table,
++		int write, void *buffer,
+ 		size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+@@ -1530,8 +1539,8 @@ static int ppe_drv_upstream_dev_handler(struct ctl_table *table,
+  * ppe_drv_src2uni_handler()
+  *      Set Source Profile to UNI port mapping.
+  */
+-static int ppe_drv_src2uni_handler(struct ctl_table *table,
+-		int write, void __user *buffer,
++static int ppe_drv_src2uni_handler(const struct ctl_table *table,
++		int write, void *buffer,
+ 		size_t *lenp, loff_t *ppos)
+ {
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+@@ -1768,14 +1777,14 @@ static struct ctl_table ppe_drv_sub[] = {
+ 	{
+ 		.procname       =       "disable_port_mtu_check",
+ 		.data           =       &disable_port_mtu_check,
+-		.maxlen         =       sizeof(int),
++		.maxlen         =       sizeof(bool),
+ 		.mode           =       0644,
+ 		.proc_handler   =       ppe_drv_disable_port_mtu_check_handler
+ 	},
+ 	{
+ 		.procname       =       "eth2eth_offload_if_bitmap",
+ 		.data           =       &eth2eth_offload_if_bitmap,
+-		.maxlen         =       sizeof(int),
++		.maxlen         =       sizeof(bool),
+ 		.mode           =       0644,
+ 		.proc_handler   =       ppe_drv_eth2eth_offload_if_bitmap_handler
+ 	},
+@@ -1793,8 +1802,7 @@ static struct ctl_table ppe_drv_sub[] = {
+ 		.maxlen         =       sizeof(char) * PPE_DRV_SRC2UNI_LEVEL_STR_LEN,
+ 		.mode           =       0644,
+ 		.proc_handler   =       ppe_drv_src2uni_handler
+-	},
+-	{}
++	}
+ };
+ 
+ /*
+@@ -1831,16 +1839,21 @@ EXPORT_SYMBOL(ppe_drv_mht_port_from_fdb);
+  */
+ static int __init ppe_drv_module_init(void)
+ {
++	struct device_node *node = of_find_compatible_node(NULL, NULL, "qcom,nss-ppe");
++	bool available = node && of_device_is_available(node);
+ 	int ret;
+ 
+-	if (!of_find_compatible_node(NULL, NULL, "qcom,nss-ppe")) {
++	of_node_put(node);
++	if (!available) {
+ 		ppe_drv_info("PPE device tree node not found\n");
+-		return -EINVAL;
++		return -ENODEV;
+ 	}
+ 
+-	if (platform_driver_register(&ppe_drv_platform)) {
+-		ppe_drv_warn("unable to register the driver\n");
+-		return -EIO;
++	/* The notifier and PPE clients require initialized, populated PPE tables. */
++	ret = platform_driver_probe(&ppe_drv_platform, ppe_drv_probe);
++	if (ret) {
++		ppe_drv_warn("unable to probe PPE, error=%d\n", ret);
++		return ret;
+ 	}
+ 
+ 	ret = register_netdevice_notifier(&nss_ppe_netdevice);
+diff --git a/drv/ppe_drv/ppe_drv.h b/drv/ppe_drv/ppe_drv.h
+index 8e67ba0..218efb4 100644
+--- a/drv/ppe_drv/ppe_drv.h
++++ b/drv/ppe_drv/ppe_drv.h
+@@ -15,6 +15,7 @@
+  */
+ 
+ #include <linux/module.h>
++#include <linux/vmalloc.h>
+ #include <ppe_drv_public.h>
+ #include <ppe_drv_tun_cmn_ctx.h>
+ #include <ppe_drv_tun_public.h>
+diff --git a/drv/ppe_drv/ppe_drv_acl.c b/drv/ppe_drv/ppe_drv_acl.c
+index 366afc3..cc2320e 100644
+--- a/drv/ppe_drv/ppe_drv_acl.c
++++ b/drv/ppe_drv/ppe_drv_acl.c
+@@ -1010,7 +1010,7 @@ EXPORT_SYMBOL(ppe_drv_acl_sc_return);
+  * ppe_drv_acl_sc_get()
+  *	Reserve an unused flow ACL sc.
+  */
+-uint8_t ppe_drv_acl_sc_get()
++uint8_t ppe_drv_acl_sc_get(void)
+ {
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+ 	struct ppe_drv_acl *acl = p->acl;
+@@ -1332,7 +1332,7 @@ EXPORT_SYMBOL(ppe_drv_acl_mirror_core_select_register_cb);
+  * ppe_drv_acl_rule_unregister_cb
+  *	Callback unregistration for ACL rule processing.
+  */
+-void ppe_drv_acl_rule_unregister_cb()
++void ppe_drv_acl_rule_unregister_cb(void)
+ {
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+ 	struct ppe_drv_acl *acl = p->acl;
+@@ -1364,7 +1364,7 @@ EXPORT_SYMBOL(ppe_drv_acl_rule_register_cb);
+  * ppe_drv_acl_flow_unregister_cb
+  *	Callback unregistration for flow + ACL combination.
+  */
+-void ppe_drv_acl_flow_unregister_cb()
++void ppe_drv_acl_flow_unregister_cb(void)
+ {
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+ 	struct ppe_drv_acl *acl = p->acl;
+diff --git a/drv/ppe_drv/ppe_drv_dp.c b/drv/ppe_drv/ppe_drv_dp.c
+index 2f46ad4..67e39ae 100644
+--- a/drv/ppe_drv/ppe_drv_dp.c
++++ b/drv/ppe_drv/ppe_drv_dp.c
+@@ -191,6 +191,10 @@ ppe_drv_ret_t ppe_drv_dp_deinit(struct ppe_drv_iface *iface)
+ 	 */
+ 	ppe_drv_port_l3_if_detach(port, l3_if);
+ 	port->port_l3_if = NULL;
++	ppe_drv_iface_l3_if_clear(iface);
++	ppe_drv_iface_port_clear(iface);
++	port->flags &= ~PPE_DRV_PORT_FLAG_OFFLOAD_ENABLED;
++	if_bm_to_offload &= ~BIT(port->port - 1);
+ 	ppe_drv_l3_if_deref(l3_if);
+ 
+ 	ppe_drv_port_deref(port);
+@@ -212,6 +216,10 @@ ppe_drv_ret_t ppe_drv_dp_init(struct ppe_drv_iface *iface, uint32_t macid,
+ 	struct ppe_drv_l3_if *l3_if;
+ 	struct ppe_drv_port *port;
+ 
++	/* Physical Ethernet IDs exclude the CPU, EIP and EDMA VP endpoints. */
++	if (macid < PPE_DRV_PHY_ETH_PORT_START || macid > PPE_DRV_PHY_ETH_PORT_MAX)
++		return PPE_DRV_RET_PORT_ALLOC_FAIL;
++
+ 	spin_lock_bh(&p->lock);
+ 	port = ppe_drv_port_phy_alloc(macid, iface->dev);
+ 	if (!port) {
+@@ -280,7 +288,10 @@ ppe_drv_ret_t ppe_drv_dp_set_ppe_offload_enable_flag(struct ppe_drv_iface *iface
+ 	 */
+ 	if (!disable) {
+ 		port->flags |= PPE_DRV_PORT_FLAG_OFFLOAD_ENABLED;
+-		if_bm_to_offload |= (1 << (port->port - 1));
++		if_bm_to_offload |= BIT(port->port - 1);
++	} else {
++		port->flags &= ~PPE_DRV_PORT_FLAG_OFFLOAD_ENABLED;
++		if_bm_to_offload &= ~BIT(port->port - 1);
+ 	}
+ 
+ 	spin_unlock_bh(&p->lock);
+diff --git a/drv/ppe_drv/ppe_drv_exception.c b/drv/ppe_drv/ppe_drv_exception.c
+index 9853a79..fdd4362 100644
+--- a/drv/ppe_drv/ppe_drv_exception.c
++++ b/drv/ppe_drv/ppe_drv_exception.c
+@@ -232,7 +232,7 @@ static struct ppe_drv_exception_tcpflag ppe_drv_exception_tcpflag_list[] = {
+  * ppe_drv_exception_max()
+  *	Returns number of exception enabled in hardware.
+  */
+-const uint8_t ppe_drv_exception_max()
++uint8_t ppe_drv_exception_max(void)
+ {
+ 	return sizeof(ppe_drv_exception_list) / sizeof(struct ppe_drv_exception);
+ }
+@@ -241,7 +241,7 @@ const uint8_t ppe_drv_exception_max()
+  * ppe_drv_exception_tcpflag_max()
+  *	Returns number of tcp flag exception enabled in hardware.
+  */
+-const uint8_t ppe_drv_exception_tcpflag_max()
++uint8_t ppe_drv_exception_tcpflag_max(void)
+ {
+ 	return sizeof(ppe_drv_exception_tcpflag_list) / sizeof(struct ppe_drv_exception_tcpflag);
+ }
+diff --git a/drv/ppe_drv/ppe_drv_exception.h b/drv/ppe_drv/ppe_drv_exception.h
+index 685765e..f8cd558 100644
+--- a/drv/ppe_drv/ppe_drv_exception.h
++++ b/drv/ppe_drv/ppe_drv_exception.h
+@@ -69,6 +69,6 @@ struct ppe_drv_exception_tcpflag {
+  */
+ extern struct ppe_drv_exception ppe_drv_exception_list[];
+ 
+-const uint8_t ppe_drv_exception_max(void);
+-const uint8_t ppe_drv_exception_tcpflag_max(void);
++uint8_t ppe_drv_exception_max(void);
++uint8_t ppe_drv_exception_tcpflag_max(void);
+ void ppe_drv_exception_init(void);
+diff --git a/drv/ppe_drv/ppe_drv_flow.c b/drv/ppe_drv/ppe_drv_flow.c
+index 534aea6..daa69ca 100644
+--- a/drv/ppe_drv/ppe_drv_flow.c
++++ b/drv/ppe_drv/ppe_drv_flow.c
+@@ -130,7 +130,7 @@ void ppe_drv_flow_stats_clear(struct ppe_drv_flow *pf)
+  * ppe_drv_flow_sawf_sc_stats_add()
+  *	Update stats for given service class.
+  */
+-void ppe_drv_flow_sawf_sc_stats_add(uint8_t service_class, uint32_t delta_pkts, uint32_t delta_bytes)
++static void ppe_drv_flow_sawf_sc_stats_add(uint8_t service_class, uint32_t delta_pkts, uint32_t delta_bytes)
+ {
+ 	struct ppe_drv_stats_sawf_sc *sawf_sc_stats = &ppe_drv_gbl.stats.sawf_sc_stats[service_class];
+ 
+@@ -501,7 +501,7 @@ static bool ppe_drv_flow_v6_policer_get(struct ppe_drv_v6_conn_flow *pcf, uint32
+  * ppe_drv_flow_v6_service_code_get()
+  *	Return service code required for this flow.
+  */
+-bool ppe_drv_flow_v6_service_code_get(struct ppe_drv_v6_conn_flow *pcf, struct ppe_drv_port *pp, uint8_t *scp)
++static bool ppe_drv_flow_v6_service_code_get(struct ppe_drv_v6_conn_flow *pcf, struct ppe_drv_port *pp, uint8_t *scp)
+ {
+ 	struct ppe_drv_port *port_rx = pcf->rx_port;
+ 	ppe_drv_sc_t service_code = *scp;
+@@ -1249,7 +1249,7 @@ static bool ppe_drv_flow_v4_policer_get(struct ppe_drv_v4_conn_flow *pcf, uint32
+  * ppe_drv_flow_v4_service_code_get()
+  *	Return service code required for this flow.
+  */
+-bool ppe_drv_flow_v4_service_code_get(struct ppe_drv_v4_conn_flow *pcf, struct ppe_drv_port *pp, uint8_t *scp)
++static bool ppe_drv_flow_v4_service_code_get(struct ppe_drv_v4_conn_flow *pcf, struct ppe_drv_port *pp, uint8_t *scp)
+ {
+ 	struct ppe_drv_port *port_rx = pcf->rx_port;
+ 	ppe_drv_sc_t service_code = *scp;
+@@ -1914,7 +1914,7 @@ void ppe_drv_flow_entries_free(struct ppe_drv_flow *flow)
+  * ppe_drv_flow_entries_alloc()
+  *	Allocated and initialize requested number of flow table entries.
+  */
+-struct ppe_drv_flow *ppe_drv_flow_entries_alloc()
++struct ppe_drv_flow *ppe_drv_flow_entries_alloc(void)
+ {
+ 	uint16_t i;
+ 	struct ppe_drv_flow *flow;
+diff --git a/drv/ppe_drv/ppe_drv_flow_dump.c b/drv/ppe_drv/ppe_drv_flow_dump.c
+index 67fd75c..706266b 100644
+--- a/drv/ppe_drv/ppe_drv_flow_dump.c
++++ b/drv/ppe_drv/ppe_drv_flow_dump.c
+@@ -37,7 +37,7 @@ static int ppe_drv_flow_dump_dev_major_id = 0;			/* Major ID of registered char
+  *
+  * Returns 0 on success
+  */
+-int ppe_drv_flow_dump_write_reset(struct ppe_drv_flow_dump_instance *fdi, char *prefix)
++static int ppe_drv_flow_dump_write_reset(struct ppe_drv_flow_dump_instance *fdi, char *prefix)
+ {
+ 	int result;
+ 
+@@ -61,7 +61,7 @@ int ppe_drv_flow_dump_write_reset(struct ppe_drv_flow_dump_instance *fdi, char *
+  *
+  * Returns 0 on success
+  */
+-int ppe_drv_flow_dump_prefix_add(struct ppe_drv_flow_dump_instance *fdi, char *prefix)
++static int ppe_drv_flow_dump_prefix_add(struct ppe_drv_flow_dump_instance *fdi, char *prefix)
+ {
+ 	int pxsz;
+ 	int pxremain;
+@@ -88,7 +88,7 @@ int ppe_drv_flow_dump_prefix_add(struct ppe_drv_flow_dump_instance *fdi, char *p
+  *
+  * Returns 0 on success
+  */
+-int ppe_drv_flow_dump_prefix_index_add(struct ppe_drv_flow_dump_instance *fdi, uint32_t index)
++static int ppe_drv_flow_dump_prefix_index_add(struct ppe_drv_flow_dump_instance *fdi, uint32_t index)
+ {
+ 	int pxsz;
+ 	int pxremain;
+@@ -113,7 +113,7 @@ int ppe_drv_flow_dump_prefix_index_add(struct ppe_drv_flow_dump_instance *fdi, u
+  *
+  * Returns 0 on success
+  */
+-int ppe_drv_flow_dump_prefix_remove(struct ppe_drv_flow_dump_instance *fdi)
++static int ppe_drv_flow_dump_prefix_remove(struct ppe_drv_flow_dump_instance *fdi)
+ {
+ 	int pxsz;
+ 
+@@ -131,7 +131,7 @@ int ppe_drv_flow_dump_prefix_remove(struct ppe_drv_flow_dump_instance *fdi)
+  *
+  * Returns 0 on success
+  */
+-int ppe_drv_flow_dump_write(struct ppe_drv_flow_dump_instance *fdi, char *name, char *fmt, ...)
++static int ppe_drv_flow_dump_write(struct ppe_drv_flow_dump_instance *fdi, char *name, char *fmt, ...)
+ {
+ 	int remain;
+ 	char *ptr;
+@@ -173,7 +173,7 @@ int ppe_drv_flow_dump_write(struct ppe_drv_flow_dump_instance *fdi, char *name,
+  * ppe_flow_dump_v6_get()
+  *	Prepare a connection message for ipv6
+  */
+-int ppe_flow_dump_v6_get(struct ppe_drv_flow_dump_instance *fdi, struct list_head *conn_head)
++static int ppe_flow_dump_v6_get(struct ppe_drv_flow_dump_instance *fdi, struct list_head *conn_head)
+ {
+ 	int result;
+ 
+@@ -481,7 +481,7 @@ ppe_drv_flow_dump_write_error :
+  * ppe_flow_dump_v4_get()
+  *	Prepare a connection message for ipv4
+  */
+-int ppe_flow_dump_v4_get(struct ppe_drv_flow_dump_instance *fdi, struct list_head *conn_head)
++static int ppe_flow_dump_v4_get(struct ppe_drv_flow_dump_instance *fdi, struct list_head *conn_head)
+ {
+ 	int result;
+ 
+@@ -1036,7 +1036,8 @@ static ssize_t ppe_drv_flow_dump_dev_write(struct file *filp, const char *buff,
+  * File operations used in the char device
+  *	NOTE: The char device is a simple file that allows us to dump our connection tracking state
+  */
+-static struct file_operations ppe_drv_flow_dump_fops = {
++static const struct file_operations ppe_drv_flow_dump_fops = {
++	.owner = THIS_MODULE,
+ 	.read = ppe_drv_flow_dump_dev_read,
+ 	.write = ppe_drv_flow_dump_dev_write,
+ 	.open = ppe_drv_flow_dump_dev_open,
+@@ -1049,7 +1050,10 @@ static struct file_operations ppe_drv_flow_dump_fops = {
+  */
+ void ppe_drv_flow_dump_exit(void)
+ {
+-	unregister_chrdev(ppe_drv_flow_dump_dev_major_id, "ppe_flow_dump");
++	if (ppe_drv_flow_dump_dev_major_id > 0) {
++		unregister_chrdev(ppe_drv_flow_dump_dev_major_id, "ppe_drv_flow_dump");
++		ppe_drv_flow_dump_dev_major_id = 0;
++	}
+ 
+ 	/*
+ 	 * Remove the debugfs files recursively.
+@@ -1069,7 +1073,7 @@ int ppe_drv_flow_dump_init(struct dentry *dentry)
+ 	int dev_id = -1;
+ 
+ 	ppe_drv_flow_dump_dentry = debugfs_create_dir("ppe_drv_flow_dump", dentry);
+-	if (!ppe_drv_flow_dump_dentry) {
++	if (IS_ERR_OR_NULL(ppe_drv_flow_dump_dentry)) {
+ 		ppe_drv_warn("Failed to create ppe flow dump directory in debugfs\n");
+ 		return -1;
+ 	}
+@@ -1101,5 +1105,6 @@ int ppe_drv_flow_dump_init(struct dentry *dentry)
+ 
+ init_cleanup:
+ 	debugfs_remove_recursive(ppe_drv_flow_dump_dentry);
++	ppe_drv_flow_dump_dentry = NULL;
+ 	return dev_id;
+ }
+diff --git a/drv/ppe_drv/ppe_drv_host.c b/drv/ppe_drv/ppe_drv_host.c
+index 4566c4c..e91220e 100644
+--- a/drv/ppe_drv/ppe_drv_host.c
++++ b/drv/ppe_drv/ppe_drv_host.c
+@@ -199,7 +199,7 @@ void ppe_drv_host_entries_free(struct ppe_drv_host *host)
+  * ppe_drv_host_entries_alloc()
+  *	Allocated and initialize the host entries.
+  */
+-struct ppe_drv_host *ppe_drv_host_entries_alloc()
++struct ppe_drv_host *ppe_drv_host_entries_alloc(void)
+ {
+ 	uint16_t i;
+ 	struct ppe_drv_host *host;
+diff --git a/drv/ppe_drv/ppe_drv_if_map.c b/drv/ppe_drv/ppe_drv_if_map.c
+index 30ce9e6..173c5ee 100644
+--- a/drv/ppe_drv/ppe_drv_if_map.c
++++ b/drv/ppe_drv/ppe_drv_if_map.c
+@@ -63,7 +63,7 @@ static const char *ppe_drv_if_map_valid_flags_str[] = {
+  *
+  * Returns 0 on success
+  */
+-int ppe_drv_if_map_write_reset(struct ppe_drv_if_map_instance *mfi, char *prefix)
++static int ppe_drv_if_map_write_reset(struct ppe_drv_if_map_instance *mfi, char *prefix)
+ {
+ 	int result;
+ 
+@@ -87,7 +87,7 @@ int ppe_drv_if_map_write_reset(struct ppe_drv_if_map_instance *mfi, char *prefix
+  *
+  * Returns 0 on success
+  */
+-int ppe_drv_if_map_prefix_add(struct ppe_drv_if_map_instance *mfi, char *prefix)
++static __maybe_unused int ppe_drv_if_map_prefix_add(struct ppe_drv_if_map_instance *mfi, char *prefix)
+ {
+ 	int pxsz;
+ 	int pxremain;
+@@ -114,7 +114,7 @@ int ppe_drv_if_map_prefix_add(struct ppe_drv_if_map_instance *mfi, char *prefix)
+  *
+  * Returns 0 on success
+  */
+-int ppe_drv_if_map_prefix_index_add(struct ppe_drv_if_map_instance *mfi, uint32_t index)
++static int ppe_drv_if_map_prefix_index_add(struct ppe_drv_if_map_instance *mfi, uint32_t index)
+ {
+ 	int pxsz;
+ 	int pxremain;
+@@ -140,7 +140,7 @@ int ppe_drv_if_map_prefix_index_add(struct ppe_drv_if_map_instance *mfi, uint32_
+  *
+  * Returns 0 on success
+  */
+-int ppe_drv_if_map_prefix_remove(struct ppe_drv_if_map_instance *mfi)
++static int ppe_drv_if_map_prefix_remove(struct ppe_drv_if_map_instance *mfi)
+ {
+ 	int pxsz;
+ 
+@@ -158,7 +158,7 @@ int ppe_drv_if_map_prefix_remove(struct ppe_drv_if_map_instance *mfi)
+  *
+  * Returns 0 on success
+  */
+-int ppe_drv_if_map_write(struct ppe_drv_if_map_instance *mfi, char *name, char *fmt, ...)
++static int ppe_drv_if_map_write(struct ppe_drv_if_map_instance *mfi, char *name, char *fmt, ...)
+ {
+ 	int remain;
+ 	char *ptr;
+@@ -200,7 +200,7 @@ int ppe_drv_if_map_write(struct ppe_drv_if_map_instance *mfi, char *name, char *
+  * ppe_drv_if_map_dump_get()
+  *	Prepare a connection message for ipv4
+  */
+-int ppe_drv_if_map_dump_get(struct ppe_drv_if_map_instance *mfi)
++static int ppe_drv_if_map_dump_get(struct ppe_drv_if_map_instance *mfi)
+ {
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+ 	struct ppe_drv_iface *iface;
+@@ -486,7 +486,8 @@ static ssize_t ppe_drv_if_map_dev_write(struct file *filp, const char *buff, siz
+  * File operations used in the char device
+  *	NOTE: The char device is a simple file that allows us to dump our connection tracking state
+  */
+-static struct file_operations ppe_drv_if_map_fops = {
++static const struct file_operations ppe_drv_if_map_fops = {
++	.owner = THIS_MODULE,
+ 	.read = ppe_drv_if_map_dev_read,
+ 	.write = ppe_drv_if_map_dev_write,
+ 	.open = ppe_drv_if_map_dev_open,
+@@ -498,7 +499,10 @@ static struct file_operations ppe_drv_if_map_fops = {
+  */
+ void ppe_drv_if_map_exit(void)
+ {
+-	unregister_chrdev(ppe_drv_if_map_dev_major_id, "ppe_if_map");
++	if (ppe_drv_if_map_dev_major_id > 0) {
++		unregister_chrdev(ppe_drv_if_map_dev_major_id, "ppe_drv_if_map");
++		ppe_drv_if_map_dev_major_id = 0;
++	}
+ 
+ 	/*
+ 	 * Remove the debugfs files recursively.
+@@ -517,7 +521,7 @@ int ppe_drv_if_map_init(struct dentry *dentry)
+ 	int dev_id = -1;
+ 
+ 	ppe_drv_if_map_dentry = debugfs_create_dir("ppe_drv_if_map", dentry);
+-	if (!ppe_drv_if_map_dentry) {
++	if (IS_ERR_OR_NULL(ppe_drv_if_map_dentry)) {
+ 		ppe_drv_warn("Failed to create ppe state directory in debugfs\n");
+ 		return -1;
+ 	}
+@@ -549,5 +553,6 @@ int ppe_drv_if_map_init(struct dentry *dentry)
+ 
+ init_cleanup:
+ 	debugfs_remove_recursive(ppe_drv_if_map_dentry);
++	ppe_drv_if_map_dentry = NULL;
+ 	return dev_id;
+ }
+diff --git a/drv/ppe_drv/ppe_drv_iface.c b/drv/ppe_drv/ppe_drv_iface.c
+index 4f97e3c..9dd4005 100644
+--- a/drv/ppe_drv/ppe_drv_iface.c
++++ b/drv/ppe_drv/ppe_drv_iface.c
+@@ -1156,7 +1156,7 @@ EXPORT_SYMBOL(ppe_drv_iface_check_flow_offload_enabled);
+  * ppe_drv_iface_get_index
+  *	Return PPE interface index
+  */
+-ppe_drv_iface_t ppe_drv_iface_get_index(struct ppe_drv_iface *iface)
++static __maybe_unused ppe_drv_iface_t ppe_drv_iface_get_index(struct ppe_drv_iface *iface)
+ {
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+ 	ppe_drv_iface_t index;
+@@ -1181,7 +1181,7 @@ void ppe_drv_iface_entries_free(struct ppe_drv_iface *iface)
+  * ppe_drv_iface_entries_alloc()
+  *	Allocated and initialize interface entries.
+  */
+-struct ppe_drv_iface *ppe_drv_iface_entries_alloc()
++struct ppe_drv_iface *ppe_drv_iface_entries_alloc(void)
+ {
+ 	struct ppe_drv_iface *iface;
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+diff --git a/drv/ppe_drv/ppe_drv_l3_if.c b/drv/ppe_drv/ppe_drv_l3_if.c
+index 91fa6d5..43d756c 100644
+--- a/drv/ppe_drv/ppe_drv_l3_if.c
++++ b/drv/ppe_drv/ppe_drv_l3_if.c
+@@ -688,7 +688,7 @@ void ppe_drv_l3_if_entries_free(struct ppe_drv_l3_if *l3_if)
+  * ppe_drv_l3_if_entries_alloc()
+  *	Allocated and initialize l3 interface entries.
+  */
+-struct ppe_drv_l3_if *ppe_drv_l3_if_entries_alloc()
++struct ppe_drv_l3_if *ppe_drv_l3_if_entries_alloc(void)
+ {
+ 	struct ppe_drv_l3_if *l3_if;
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+diff --git a/drv/ppe_drv/ppe_drv_nexthop.c b/drv/ppe_drv/ppe_drv_nexthop.c
+index c6d8f68..6a1d8c8 100644
+--- a/drv/ppe_drv/ppe_drv_nexthop.c
++++ b/drv/ppe_drv/ppe_drv_nexthop.c
+@@ -363,7 +363,7 @@ static void ppe_drv_nexthop_free(struct kref *kref)
+  * ppe_drv_nexthop_ref()
+  *	Reference PPE nexthop interface
+  */
+-struct ppe_drv_nexthop *ppe_drv_nexthop_ref(struct ppe_drv_nexthop *nh)
++static struct ppe_drv_nexthop *ppe_drv_nexthop_ref(struct ppe_drv_nexthop *nh)
+ {
+ 	kref_get(&nh->ref);
+ 	return nh;
+@@ -992,7 +992,7 @@ void ppe_drv_nexthop_entries_free(struct ppe_drv_nexthop *nexthop)
+  * ppe_drv_nexthop_entries_alloc()
+  *	Allocate and initialize nexthop entries and nexthop free list.
+  */
+-struct ppe_drv_nexthop *ppe_drv_nexthop_entries_alloc()
++struct ppe_drv_nexthop *ppe_drv_nexthop_entries_alloc(void)
+ {
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+ 	struct ppe_drv_nexthop *nexthop;
+diff --git a/drv/ppe_drv/ppe_drv_port.c b/drv/ppe_drv/ppe_drv_port.c
+index e5c574e..df033d0 100755
+--- a/drv/ppe_drv/ppe_drv_port.c
++++ b/drv/ppe_drv/ppe_drv_port.c
+@@ -1091,7 +1091,7 @@ struct ppe_drv_port *ppe_drv_port_from_dev(struct net_device *dev)
+  * ppe_drv_port_from_dev_and_ref()
+  *	Get PPE port from net device
+  */
+-struct ppe_drv_port *ppe_drv_port_from_dev_and_ref(struct net_device *dev)
++static __maybe_unused struct ppe_drv_port *ppe_drv_port_from_dev_and_ref(struct net_device *dev)
+ {
+ 	struct ppe_drv_port *pp = NULL;
+ 
+@@ -1823,7 +1823,7 @@ void ppe_drv_port_mtu_mru_clear(struct ppe_drv_port *pp)
+  * ppe_drv_port_src_profile_set()
+  *	Set source profile of given port in PPE.
+  */
+-bool ppe_drv_port_src_profile_set(struct ppe_drv_port *pp, uint8_t src_profile)
++static __maybe_unused bool ppe_drv_port_src_profile_set(struct ppe_drv_port *pp, uint8_t src_profile)
+ {
+ 	sw_error_t err;
+ 
+@@ -2131,6 +2131,7 @@ struct ppe_drv_port *ppe_drv_port_phy_alloc(uint8_t port_num, struct net_device
+ 		return NULL;
+ 	}
+ 
++	INIT_LIST_HEAD(&pp->l3_list);
+ 	kref_init(&pp->ref_cnt);
+ 
+ 	/*
+@@ -2216,10 +2217,11 @@ struct ppe_drv_port *ppe_drv_port_phy_alloc(uint8_t port_num, struct net_device
+ 	q_dst.src_profile = 0;
+ 	q_dst.dst_port = pp->port;
+ 	err = fal_ucast_queue_base_profile_get(PPE_DRV_SWITCH_ID, &q_dst, &queue_id, &pp->profile_id);
+-        if (err != SW_OK) {
+-                ppe_drv_warn("error %d getting profile\n", err);
+-                return NULL;
+-        }
++	if (err != SW_OK || queue_id > U8_MAX) {
++		ppe_drv_warn("failed to get unicast queue for port %u, status %d\n", port_num, err);
++		ppe_drv_port_deref(pp);
++		return NULL;
++	}
+ 
+ 	/*
+ 	 * Fill shadow copy of port entry
+@@ -2233,8 +2235,8 @@ struct ppe_drv_port *ppe_drv_port_phy_alloc(uint8_t port_num, struct net_device
+ 	pp->active_vlan = 0;
+ 	pp->is_fdb_learn_enabled = true;
+ 	pp->type = PPE_DRV_PORT_PHYSICAL;
+-	pp->ucast_queue = 0;
+-	INIT_LIST_HEAD(&pp->l3_list);
++	/* Cache this port's SSDK queue, not the CPU base queue. */
++	ppe_drv_port_ucast_queue_update(pp, queue_id);
+ 
+ 	ppe_drv_info("%p: allocated physical port:%u for dev(%s): %p",
+ 			pp, port_num, netdev_name(dev), dev);
+diff --git a/drv/ppe_drv/ppe_drv_pppoe.c b/drv/ppe_drv/ppe_drv_pppoe.c
+index 104c178..bfab00c 100644
+--- a/drv/ppe_drv/ppe_drv_pppoe.c
++++ b/drv/ppe_drv/ppe_drv_pppoe.c
+@@ -481,7 +481,7 @@ void ppe_drv_pppoe_entries_free(struct ppe_drv_pppoe *pppoe)
+  * ppe_drv_pppoe_entries_alloc()
+  *	Allocate and initialize pppoe entries.
+  */
+-struct ppe_drv_pppoe *ppe_drv_pppoe_entries_alloc()
++struct ppe_drv_pppoe *ppe_drv_pppoe_entries_alloc(void)
+ {
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+ 	struct ppe_drv_pppoe *pppoe;
+diff --git a/drv/ppe_drv/ppe_drv_pppoe_session.c b/drv/ppe_drv/ppe_drv_pppoe_session.c
+index 4d0a9b5..862823c 100644
+--- a/drv/ppe_drv/ppe_drv_pppoe_session.c
++++ b/drv/ppe_drv/ppe_drv_pppoe_session.c
+@@ -16,6 +16,7 @@
+ 
+ #include <linux/netdevice.h>
+ #include "ppe_drv.h"
++#include <ppe_drv_pppoe_session.h>
+ 
+ /**
+  * ppe_drv_pppoe_session_deinit
+diff --git a/drv/ppe_drv/ppe_drv_pub_ip.c b/drv/ppe_drv/ppe_drv_pub_ip.c
+index 2d95dc0..5620c8b 100644
+--- a/drv/ppe_drv/ppe_drv_pub_ip.c
++++ b/drv/ppe_drv/ppe_drv_pub_ip.c
+@@ -168,7 +168,7 @@ void ppe_drv_pub_ip_entries_free(struct ppe_drv_pub_ip *pub_ip)
+  * ppe_drv_pub_ip_entries_alloc()
+  *	Allocate and initialize pub_ip entries.
+  */
+-struct ppe_drv_pub_ip *ppe_drv_pub_ip_entries_alloc()
++struct ppe_drv_pub_ip *ppe_drv_pub_ip_entries_alloc(void)
+ {
+ 	struct ppe_drv_pub_ip *pub_ip;
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+diff --git a/drv/ppe_drv/ppe_drv_qos.c b/drv/ppe_drv/ppe_drv_qos.c
+index da179ca..eda2721 100644
+--- a/drv/ppe_drv/ppe_drv_qos.c
++++ b/drv/ppe_drv/ppe_drv_qos.c
+@@ -45,7 +45,7 @@ typedef enum ppe_drv_qos_frame_mode ppe_drv_qos_frame_mode_t;
+  * ppe_drv_qos_int_pri_callback_unregister()
+  *	API to unregister INT-PRI fetch callback.
+  */
+-void ppe_drv_qos_int_pri_callback_unregister()
++void ppe_drv_qos_int_pri_callback_unregister(void)
+ {
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+ 
+diff --git a/drv/ppe_drv/ppe_drv_v4.c b/drv/ppe_drv/ppe_drv_v4.c
+index 49a7ddd..9cf118b 100644
+--- a/drv/ppe_drv/ppe_drv_v4.c
++++ b/drv/ppe_drv/ppe_drv_v4.c
+@@ -333,7 +333,7 @@ void ppe_drv_v4_flow_vlan_set(struct ppe_drv_v4_conn_flow *pcf,
+  * ppe_drv_v4_rfs_conn_fill()
+  *	Populate single direction flow object rule.
+  */
+-ppe_drv_ret_t ppe_drv_v4_rfs_conn_fill(struct ppe_drv_v4_rule_create *create, struct ppe_drv_top_if_rule *top_if,
++static ppe_drv_ret_t ppe_drv_v4_rfs_conn_fill(struct ppe_drv_v4_rule_create *create, struct ppe_drv_top_if_rule *top_if,
+ 				       struct ppe_drv_v4_conn *cn, enum ppe_drv_conn_type flow_type)
+ {
+ 	struct ppe_drv_v4_connection_rule *conn = &create->conn_rule;
+@@ -474,7 +474,7 @@ ppe_drv_ret_t ppe_drv_v4_rfs_conn_fill(struct ppe_drv_v4_rule_create *create, st
+  * ppe_drv_v4_policer_conn_fill()
+  *	Populate single direction flow object rule.
+  */
+-ppe_drv_ret_t ppe_drv_v4_policer_conn_fill(struct ppe_drv_v4_rule_create *create, struct ppe_drv_top_if_rule *top_if,
++static ppe_drv_ret_t ppe_drv_v4_policer_conn_fill(struct ppe_drv_v4_rule_create *create, struct ppe_drv_top_if_rule *top_if,
+ 				       struct ppe_drv_v4_conn *cn, enum ppe_drv_conn_type flow_type)
+ {
+ 	struct ppe_drv_v4_connection_rule *conn = &create->conn_rule;
+@@ -633,7 +633,7 @@ ppe_drv_ret_t ppe_drv_v4_policer_conn_fill(struct ppe_drv_v4_rule_create *create
+  * ppe_drv_v4_priority_conn_fill()
+  * 	Populate single direction flow object rule.
+  */
+-ppe_drv_ret_t ppe_drv_v4_priority_conn_fill(struct ppe_drv_v4_rule_create *create, struct ppe_drv_v4_conn *cn,
++static ppe_drv_ret_t ppe_drv_v4_priority_conn_fill(struct ppe_drv_v4_rule_create *create, struct ppe_drv_v4_conn *cn,
+ 						enum ppe_drv_conn_type flow_type)
+ {
+ 	struct ppe_drv_v4_connection_rule *conn = &create->conn_rule;
+@@ -2229,7 +2229,7 @@ EXPORT_SYMBOL(ppe_drv_v4_stats_callback_register);
+  * ppe_drv_v4_mc_destroy()
+  *	Destroy a multicast connection entry in PPE.
+  */
+-ppe_drv_ret_t ppe_drv_v4_mc_destroy(struct ppe_drv_v4_rule_destroy *destroy)
++static __maybe_unused ppe_drv_ret_t ppe_drv_v4_mc_destroy(struct ppe_drv_v4_rule_destroy *destroy)
+ {
+ 	return PPE_DRV_RET_FAILURE_NOT_SUPPORTED;
+ }
+@@ -2238,7 +2238,7 @@ ppe_drv_ret_t ppe_drv_v4_mc_destroy(struct ppe_drv_v4_rule_destroy *destroy)
+  * ppe_drv_v4_mc_update()
+  *	Update member list of ports in l2 multicast group.
+  */
+-ppe_drv_ret_t ppe_drv_v4_mc_update(struct ppe_drv_v4_rule_create *update)
++static __maybe_unused ppe_drv_ret_t ppe_drv_v4_mc_update(struct ppe_drv_v4_rule_create *update)
+ {
+ 	return PPE_DRV_RET_FAILURE_NOT_SUPPORTED;
+ }
+@@ -2247,7 +2247,7 @@ ppe_drv_ret_t ppe_drv_v4_mc_update(struct ppe_drv_v4_rule_create *update)
+  * ppe_drv_v4_mc_create()
+  *	Adds a l2 multicast flow and host entry in PPE.
+  */
+-ppe_drv_ret_t ppe_drv_v4_mc_create(struct ppe_drv_v4_rule_create *create)
++static __maybe_unused ppe_drv_ret_t ppe_drv_v4_mc_create(struct ppe_drv_v4_rule_create *create)
+ {
+ 	return PPE_DRV_RET_FAILURE_NOT_SUPPORTED;
+ }
+diff --git a/drv/ppe_drv/ppe_drv_v6.c b/drv/ppe_drv/ppe_drv_v6.c
+index 904a483..21d9ca0 100644
+--- a/drv/ppe_drv/ppe_drv_v6.c
++++ b/drv/ppe_drv/ppe_drv_v6.c
+@@ -321,7 +321,7 @@ void ppe_drv_v6_flow_vlan_set(struct ppe_drv_v6_conn_flow *pcf,
+  * ppe_drv_v6_rfs_conn_fill()
+  *	Populate single direction flow object rule.
+  */
+-ppe_drv_ret_t ppe_drv_v6_rfs_conn_fill(struct ppe_drv_v6_rule_create *create,  struct ppe_drv_top_if_rule *top_if,
++static ppe_drv_ret_t ppe_drv_v6_rfs_conn_fill(struct ppe_drv_v6_rule_create *create,  struct ppe_drv_top_if_rule *top_if,
+ 				       struct ppe_drv_v6_conn *cn, enum ppe_drv_conn_type flow_type)
+ {
+ 	struct ppe_drv_v6_connection_rule *conn = &create->conn_rule;
+@@ -444,7 +444,7 @@ ppe_drv_ret_t ppe_drv_v6_rfs_conn_fill(struct ppe_drv_v6_rule_create *create,  s
+  * ppe_drv_v6_priority_conn_fill()
+  *	Populate single direction flow object rule.
+  */
+-ppe_drv_ret_t ppe_drv_v6_priority_conn_fill(struct ppe_drv_v6_rule_create *create, struct ppe_drv_v6_conn *cn,
++static ppe_drv_ret_t ppe_drv_v6_priority_conn_fill(struct ppe_drv_v6_rule_create *create, struct ppe_drv_v6_conn *cn,
+ 				   enum ppe_drv_conn_type flow_type)
+ {
+ 	struct ppe_drv_v6_connection_rule *conn = &create->conn_rule;
+@@ -611,7 +611,7 @@ static bool ppe_drv_v6_conn_flow_igmac_del(struct ppe_drv_v6_conn_flow *pcf)
+  * ppe_drv_v6_policer_conn_fill()
+  *	Populate single direction flow object rule.
+  */
+-ppe_drv_ret_t ppe_drv_v6_policer_conn_fill(struct ppe_drv_v6_rule_create *create, struct ppe_drv_top_if_rule *top_if,
++static ppe_drv_ret_t ppe_drv_v6_policer_conn_fill(struct ppe_drv_v6_rule_create *create, struct ppe_drv_top_if_rule *top_if,
+ 				       struct ppe_drv_v6_conn *cn, enum ppe_drv_conn_type flow_type)
+ {
+ 	struct ppe_drv_v6_connection_rule *conn = &create->conn_rule;
+@@ -2114,7 +2114,7 @@ EXPORT_SYMBOL(ppe_drv_v6_stats_callback_register);
+  * ppe_drv_v6_mc_destroy()
+  *	Destroy a multicast connection entry in PPE.
+  */
+-ppe_drv_ret_t ppe_drv_v6_mc_destroy(struct ppe_drv_v6_rule_destroy *destroy)
++static __maybe_unused ppe_drv_ret_t ppe_drv_v6_mc_destroy(struct ppe_drv_v6_rule_destroy *destroy)
+ {
+ 	return PPE_DRV_RET_FAILURE_NOT_SUPPORTED;
+ }
+@@ -2123,7 +2123,7 @@ ppe_drv_ret_t ppe_drv_v6_mc_destroy(struct ppe_drv_v6_rule_destroy *destroy)
+  * ppe_drv_v6_mc_update()
+  *	Update member list of ports in l2 multicast group.
+  */
+-ppe_drv_ret_t ppe_drv_v6_mc_update(struct ppe_drv_v6_rule_create *update)
++static __maybe_unused ppe_drv_ret_t ppe_drv_v6_mc_update(struct ppe_drv_v6_rule_create *update)
+ {
+ 	return PPE_DRV_RET_FAILURE_NOT_SUPPORTED;
+ }
+@@ -2132,7 +2132,7 @@ ppe_drv_ret_t ppe_drv_v6_mc_update(struct ppe_drv_v6_rule_create *update)
+  * ppe_drv_v6_mc_create()
+  *	Adds a l2 multicast flow and host entry in PPE.
+  */
+-ppe_drv_ret_t ppe_drv_v6_mc_create(struct ppe_drv_v6_rule_create *create)
++static __maybe_unused ppe_drv_ret_t ppe_drv_v6_mc_create(struct ppe_drv_v6_rule_create *create)
+ {
+ 	return PPE_DRV_RET_FAILURE_NOT_SUPPORTED;
+ }
+diff --git a/drv/ppe_drv/ppe_drv_vlan.c b/drv/ppe_drv/ppe_drv_vlan.c
+index 6a53b3d..5601de0 100644
+--- a/drv/ppe_drv/ppe_drv_vlan.c
++++ b/drv/ppe_drv/ppe_drv_vlan.c
+@@ -169,7 +169,7 @@ EXPORT_SYMBOL(ppe_drv_vlan_port_role_set);
+  * ppe_drv_vlan_ingress_rule_action_set_vp()
+  *	Set xlt_rule and xlt_action structure for ingress.
+  */
+-void ppe_drv_vlan_ingress_rule_action_set_vp(fal_vlan_trans_adv_rule_t *xlt_rule,
++static void ppe_drv_vlan_ingress_rule_action_set_vp(fal_vlan_trans_adv_rule_t *xlt_rule,
+ 					fal_vlan_trans_adv_action_t *xlt_action, struct ppe_drv_vlan_xlate_info *info)
+ {
+ 	/*
+@@ -201,7 +201,7 @@ void ppe_drv_vlan_ingress_rule_action_set_vp(fal_vlan_trans_adv_rule_t *xlt_rule
+  * ppe_drv_vlan_egress_rule_action_set_vp()
+  *	Set xlt_rule and xlt_action structure for egress.
+  */
+-void ppe_drv_vlan_egress_rule_action_set_vp(fal_vlan_trans_adv_rule_t *xlt_rule,
++static void ppe_drv_vlan_egress_rule_action_set_vp(fal_vlan_trans_adv_rule_t *xlt_rule,
+ 					fal_vlan_trans_adv_action_t *xlt_action, struct ppe_drv_vlan_xlate_info *info)
+ {
+ 	/*
+diff --git a/drv/ppe_drv/ppe_drv_vsi.c b/drv/ppe_drv/ppe_drv_vsi.c
+index d8caf01..309c66b 100644
+--- a/drv/ppe_drv/ppe_drv_vsi.c
++++ b/drv/ppe_drv/ppe_drv_vsi.c
+@@ -90,7 +90,7 @@ static void ppe_drv_vsi_dump(struct ppe_drv_vsi *vsi)
+  * ppe_drv_vsi_fdb_learning_disable()
+  *	Disable FDB learning
+  */
+-void ppe_drv_vsi_fdb_learning_disable(struct ppe_drv_vsi *vsi)
++static void ppe_drv_vsi_fdb_learning_disable(struct ppe_drv_vsi *vsi)
+ {
+ 	vsi->is_fdb_learn_enabled = false;
+ }
+@@ -99,7 +99,7 @@ void ppe_drv_vsi_fdb_learning_disable(struct ppe_drv_vsi *vsi)
+  * ppe_drv_vsi_fdb_learning_enable()
+  *	Enable FDB learning
+  */
+-void ppe_drv_vsi_fdb_learning_enable(struct ppe_drv_vsi *vsi)
++static void ppe_drv_vsi_fdb_learning_enable(struct ppe_drv_vsi *vsi)
+ {
+ 	vsi->is_fdb_learn_enabled = true;
+ }
+@@ -529,7 +529,7 @@ void ppe_drv_vsi_entries_free(struct ppe_drv_vsi *vsi)
+  * ppe_drv_vsi_entries_alloc()
+  *	Allocate and initialize vsi entries.
+  */
+-struct ppe_drv_vsi *ppe_drv_vsi_entries_alloc()
++struct ppe_drv_vsi *ppe_drv_vsi_entries_alloc(void)
+ {
+ 	struct ppe_drv_vsi *vsi;
+ 	struct ppe_drv *p = &ppe_drv_gbl;
+diff --git a/drv/ppe_ds/Makefile b/drv/ppe_ds/Makefile
+index 4106e69..2c1fb0d 100644
+--- a/drv/ppe_ds/Makefile
++++ b/drv/ppe_ds/Makefile
+@@ -1,6 +1,6 @@
+ # Makefile for PPE DS driver
+ 
+-ccflags-y := -I$(obj)/exports -I$(obj)/..
++ccflags-y := -I$(obj)/exports -I$(obj)/../exports -I$(obj)/..
+ ccflags-y += -DNSS_PPE_BUILD_ID="$(BUILD_ID)"
+ ccflags-y += -Wall -Werror
+ ccflags-y += -DPPE_DS_DEBUG_LEVEL=3
+diff --git a/drv/ppe_ds/ppe_ds.c b/drv/ppe_ds/ppe_ds.c
+index 9c07329..c844e46 100644
+--- a/drv/ppe_ds/ppe_ds.c
++++ b/drv/ppe_ds/ppe_ds.c
+@@ -17,12 +17,32 @@
+ #include <linux/types.h>
+ #include <linux/kernel.h>
+ #include <linux/debugfs.h>
++#include <linux/smp.h>
+ 
+ #include "ppe_vp_public.h"
+ #include "ppe_ds.h"
+ #include "ppe_ds_stats.h"
+ 
+-#define IDX_MGMT_PERIOD max_t(u64, 10000, NSEC_PER_SEC / idx_mgmt_freq)
++#define IDX_MGMT_PERIOD max_t(u64, 10000, NSEC_PER_SEC / max_t(unsigned int, 1, READ_ONCE(idx_mgmt_freq)))
++
++/* Mainline PINNED timers select the CPU at start, not at initialization. */
++static void ppe_ds_timer_start_local(void *arg)
++{
++	struct ppe_ds *node = arg;
++
++	hrtimer_start(&node->timer, ns_to_ktime(IDX_MGMT_PERIOD), HRTIMER_MODE_REL_PINNED);
++}
++
++static void ppe_ds_timer_start(struct ppe_ds *node)
++{
++	unsigned int cpu = node->timer_cpu;
++
++	/* Only a task with interrupts enabled may wait for a remote IPI. */
++	if (in_task() && !irqs_disabled() && cpu < nr_cpu_ids && cpu_online(cpu) &&
++	    !smp_call_function_single(cpu, ppe_ds_timer_start_local, node, 1))
++		return;
++	ppe_ds_timer_start_local(node);
++}
+ 
+ /*
+  * ppe_ds_ppe2tcl_rx()
+@@ -245,7 +265,7 @@ static void ppe_ds_enable_wlan_intr(nss_dp_ppeds_handle_t *edma_handle,
+ 	struct ppe_ds *node = nss_dp_ppeds_priv(edma_handle);
+ 	ppe_ds_wlan_handle_t *wlan_handle = &node->wlan_handle;
+ 
+-	node->wlan_ops->enable_tx_consume_intr(wlan_handle, true);
++	node->wlan_ops->enable_tx_consume_intr(wlan_handle, enable);
+ }
+ 
+ void *ppe_ds_wlan_get_intr_ctxt(ppe_ds_wlan_handle_t *wlan_handle)
+@@ -294,7 +314,7 @@ static void ppe_ds_get_cur_prod_cons_ring_idx(ppe_ds_wlan_handle_t *wlan_handle,
+ 
+ 	dp_ops->set_rxfill_prod_idx(edma_handle, dp_ops->get_rxfill_cons_idx(edma_handle));
+ 
+-	reg_info->ppe_ds_int_mode_enabled = !polling_for_idx_update;
++	reg_info->ppe_ds_int_mode_enabled = !edma_handle->polling_for_idx_update;
+ 
+ 	ppe_ds_info("%px: PPE-DS get current EDMA ring indices API call successful", node);
+ 	return;
+@@ -351,9 +371,12 @@ ppe_vp_num_t ppe_ds_wlan_vp_alloc(ppe_ds_wlan_handle_t *wlan_handle, struct net_
+ 	nss_dp_ppeds_handle_t *edma_handle;
+ 	struct nss_dp_ppeds_ops *dp_ops;
+ 
++	if (!dev || !vpai)
++		return -1;
++
+ 	if ((!wlan_handle) && (vpai->net_dev_flags != PPE_VP_NET_DEV_FLAG_IS_MLD)) {
+ 		ppe_ds_err("wlan_handle is NULL for non MLD VP\n");
+-		return PPE_VP_STATUS_FAILURE;
++		return -1;
+ 	}
+ 
+ 	if (vpai->net_dev_flags == PPE_VP_NET_DEV_FLAG_IS_MLD) {
+@@ -365,7 +388,7 @@ ppe_vp_num_t ppe_ds_wlan_vp_alloc(ppe_ds_wlan_handle_t *wlan_handle, struct net_
+ 	dp_ops = node->dp_ops;
+ 	if (!dp_ops || !dp_ops->get_queues) {
+ 		ppe_ds_err("NULL EDMA operation, in PPE-DS VP alloc API\n");
+-		return PPE_VP_STATUS_FAILURE;
++		return -1;
+ 	}
+ 
+ 	node_cfg = &(ppe_ds_node_cfg[node->node_cfg_idx]);
+@@ -376,11 +399,12 @@ ppe_vp_num_t ppe_ds_wlan_vp_alloc(ppe_ds_wlan_handle_t *wlan_handle, struct net_
+ 		ppe_ds_err("Invalid node state: %d, PPE-DS vp alloc failed\n",
+ 				node_cfg->node_state);
+ 		read_unlock_bh(&node_cfg->lock);
+-		return PPE_VP_STATUS_FAILURE;
++		return -1;
+ 	}
+ 	read_unlock_bh(&node_cfg->lock);
+ 
+-	dp_ops->get_queues(edma_handle, &ppe_queue_start);
++	if (!dp_ops->get_queues(edma_handle, &ppe_queue_start))
++		return -1;
+ 	ppe_ds_info("%px: PPE-DS node mapped start queue-id: %d", node, ppe_queue_start);
+ 
+ 	vpai->queue_num = ppe_queue_start;
+@@ -436,7 +460,8 @@ EXPORT_SYMBOL(ppe_ds_wlan_get_node_id);
+  */
+ bool ppe_ds_wlan_inst_register(ppe_ds_wlan_handle_t *wlan_handle, struct ppe_ds_wlan_reg_info *reg_info)
+ {
+-	static unsigned int ppeds_node_iter_cnt;
++	static atomic_t sequence = ATOMIC_INIT(0);
++	unsigned int ppeds_node_iter_cnt;
+ 	ppe_ds_node_state_t priv_node_state;
+ 	struct ppe_ds_node_config *node_cfg;
+ 	nss_dp_ppeds_handle_t *edma_handle;
+@@ -445,8 +470,9 @@ bool ppe_ds_wlan_inst_register(ppe_ds_wlan_handle_t *wlan_handle, struct ppe_ds_
+ 	unsigned int cpu;
+ 	bool ret;
+ 
+-	if (!wlan_handle) {
+-		ppe_ds_err("wlan_handle is NULL\n");
++	if (!wlan_handle || !reg_info || !is_power_of_2(reg_info->ppe2tcl_num_desc) ||
++	    !is_power_of_2(reg_info->reo2ppe_num_desc)) {
++		ppe_ds_err("Missing WLAN handle or invalid ring geometry\n");
+ 		return false;
+ 	}
+ 
+@@ -459,7 +485,8 @@ bool ppe_ds_wlan_inst_register(ppe_ds_wlan_handle_t *wlan_handle, struct ppe_ds_
+ 	 */
+ 	if (!dp_ops || !dp_ops->reg || !dp_ops->set_rx_cons_idx ||
+ 			 !dp_ops->set_tx_prod_idx || !dp_ops->get_tx_cons_idx ||
+-			 !dp_ops->get_rx_prod_idx) {
++			 !dp_ops->get_rx_prod_idx || !dp_ops->set_rxfill_prod_idx ||
++			 !dp_ops->get_rxfill_cons_idx || !dp_ops->enable_rx_reap_intr) {
+ 		ppe_ds_err("NULL EDMA operation in PPE-DS registration API\n");
+ 		return false;
+ 	}
+@@ -491,14 +518,16 @@ bool ppe_ds_wlan_inst_register(ppe_ds_wlan_handle_t *wlan_handle, struct ppe_ds_
+ 		write_unlock_bh(&node_cfg->lock);
+ 
+ 		/* Enable the edma interrupt */
+-		if (!polling_for_idx_update) {
++		if (!edma_handle->polling_for_idx_update) {
+ 			dp_ops->enable_rx_reap_intr(edma_handle);
+ 		}
+ 
+ 		return true;
+ 	}
+ 
+-	if (polling_for_idx_update) {
++	/* A runtime parameter change must not switch modes on a live instance. */
++	edma_handle->polling_for_idx_update = !!READ_ONCE(polling_for_idx_update);
++	if (edma_handle->polling_for_idx_update) {
+ 		/*
+ 		 * Currently assuming the below PPE-DS node to SoC mapping:
+ 		 * 1st PPE-DS node is used by 2G SoC
+@@ -506,10 +535,7 @@ bool ppe_ds_wlan_inst_register(ppe_ds_wlan_handle_t *wlan_handle, struct ppe_ds_
+ 		 * 3rd PPE-DS node is used by 5g high SoC
+ 		 * 4th PPE-DS node is used by 5g low SoC
+ 		 */
+-		ppeds_node_iter_cnt++;
+-		if (ppeds_node_iter_cnt > PPE_DS_MAX_NODE) {
+-			ppeds_node_iter_cnt = 1;
+-		}
++		ppeds_node_iter_cnt = (unsigned int)atomic_fetch_inc(&sequence) % PPE_DS_MAX_NODE + 1;
+ 
+ 		if (ppeds_node_iter_cnt == 1) {
+ 			cpu = cpu_mask_2g;
+@@ -533,7 +559,8 @@ bool ppe_ds_wlan_inst_register(ppe_ds_wlan_handle_t *wlan_handle, struct ppe_ds_
+ 		/*
+ 		 * Init high res timer.
+ 		 */
+-		hrtimer_init_and_bind(&node->timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL, cpu);
++		node->timer_cpu = cpu;
++		hrtimer_init(&node->timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+ 		node->timer.function = ppe_ds_timer;
+ 		ppe_ds_info("For PPE-DS node iteration count: %d, cpu mask is 0x%x\n",
+ 				ppeds_node_iter_cnt, cpu);
+@@ -543,7 +570,6 @@ bool ppe_ds_wlan_inst_register(ppe_ds_wlan_handle_t *wlan_handle, struct ppe_ds_
+ 	edma_handle->reo2ppe_ba = reg_info->reo2ppe_ba;
+ 	edma_handle->ppe2tcl_num_desc = reg_info->ppe2tcl_num_desc;
+ 	edma_handle->reo2ppe_num_desc = reg_info->reo2ppe_num_desc;
+-	edma_handle->polling_for_idx_update = polling_for_idx_update;
+ 
+ 	if ((ppe2tcl_rxfill_num_desc < PPE_DS_RXFILL_NUM_DESC_MIN) ||
+ 			(ppe2tcl_rxfill_num_desc > PPE_DS_RXFILL_NUM_DESC_MAX)) {
+@@ -580,6 +606,12 @@ bool ppe_ds_wlan_inst_register(ppe_ds_wlan_handle_t *wlan_handle, struct ppe_ds_
+ 				edma_handle->eth_rxfill_low_thr);
+ 
+ 	ret = dp_ops->reg(edma_handle);
++	if (!ret) {
++		write_lock_bh(&node_cfg->lock);
++		node_cfg->node_state = priv_node_state;
++		write_unlock_bh(&node_cfg->lock);
++		return false;
++	}
+ 
+ 	ppe_ds_get_cur_prod_cons_ring_idx(wlan_handle, reg_info);
+ 
+@@ -588,7 +620,7 @@ bool ppe_ds_wlan_inst_register(ppe_ds_wlan_handle_t *wlan_handle, struct ppe_ds_
+ 	write_unlock_bh(&node_cfg->lock);
+ 
+ 	/* Enable the edma interrupt */
+-	if (!polling_for_idx_update) {
++	if (!edma_handle->polling_for_idx_update) {
+ 		dp_ops->enable_rx_reap_intr(edma_handle);
+ 	}
+ 
+@@ -639,7 +671,7 @@ void ppe_ds_wlan_instance_stop(ppe_ds_wlan_handle_t *wlan_handle,
+ 	node_cfg->node_state = PPE_DS_NODE_STATE_STOP_IN_PROG;
+ 	write_unlock_bh(&node_cfg->lock);
+ 
+-	if (polling_for_idx_update) {
++	if (edma_handle->polling_for_idx_update) {
+ 		node->timer_enabled = false;
+ 		hrtimer_cancel(&node->timer);
+ 	}
+@@ -682,7 +714,7 @@ void ppe_ds_wlan_inst_stop(ppe_ds_wlan_handle_t *wlan_handle)
+ 	node_cfg->node_state = PPE_DS_NODE_STATE_STOP_IN_PROG;
+ 	write_unlock_bh(&node_cfg->lock);
+ 
+-	if (polling_for_idx_update) {
++	if (edma_handle->polling_for_idx_update) {
+ 		node->timer_enabled = false;
+ 		hrtimer_cancel(&node->timer);
+ 	}
+@@ -746,17 +778,21 @@ int ppe_ds_wlan_instance_start(ppe_ds_wlan_handle_t *wlan_handle,
+ 
+ 	dp_ops->refill(edma_handle, edma_handle->ppe2tcl_rxfill_num_desc - 1);
+ 
+-	if (polling_for_idx_update) {
++	if (edma_handle->polling_for_idx_update) {
+ 		node->timer_enabled = true;
+-		hrtimer_start_range_ns_on_cpu(&node->timer,
+-						ns_to_ktime(IDX_MGMT_PERIOD),
+-						0, HRTIMER_MODE_REL_PINNED);
++		ppe_ds_timer_start(node);
+ 	}
+ 
+ 	ret = dp_ops->start(edma_handle, PPE_DS_INTR_ENABLE, info_hdl);
+-	if ((ret != 0) && polling_for_idx_update) {
+-		node->timer_enabled = false;
+-		hrtimer_cancel(&node->timer);
++	if (ret) {
++		if (edma_handle->polling_for_idx_update) {
++			node->timer_enabled = false;
++			hrtimer_cancel(&node->timer);
++		}
++		write_lock_bh(&node_cfg->lock);
++		node_cfg->node_state = PPE_DS_NODE_STATE_REG_DONE;
++		write_unlock_bh(&node_cfg->lock);
++		return ret;
+ 	}
+ 
+ 	node->umac_reset_inprogress = info_hdl->umac_reset_inprogress;
+@@ -803,17 +839,21 @@ int ppe_ds_wlan_inst_start(ppe_ds_wlan_handle_t *wlan_handle)
+ 
+ 	dp_ops->refill(edma_handle, edma_handle->ppe2tcl_rxfill_num_desc - 1);
+ 
+-	if (polling_for_idx_update) {
++	if (edma_handle->polling_for_idx_update) {
+ 		node->timer_enabled = true;
+-		hrtimer_start_range_ns_on_cpu(&node->timer,
+-						ns_to_ktime(IDX_MGMT_PERIOD),
+-						0, HRTIMER_MODE_REL_PINNED);
++		ppe_ds_timer_start(node);
+ 	}
+ 
+ 	ret = dp_ops->start(edma_handle, PPE_DS_INTR_ENABLE, &info_hdl);
+-	if ((ret != 0) && polling_for_idx_update) {
+-		node->timer_enabled = false;
+-		hrtimer_cancel(&node->timer);
++	if (ret) {
++		if (edma_handle->polling_for_idx_update) {
++			node->timer_enabled = false;
++			hrtimer_cancel(&node->timer);
++		}
++		write_lock_bh(&node_cfg->lock);
++		node_cfg->node_state = PPE_DS_NODE_STATE_REG_DONE;
++		write_unlock_bh(&node_cfg->lock);
++		return ret;
+ 	}
+ 
+ 	write_lock_bh(&node_cfg->lock);
+@@ -898,6 +938,15 @@ ppe_ds_wlan_handle_t *ppe_ds_wlan_inst_alloc(struct ppe_ds_wlan_ops *ops, size_t
+ 	struct nss_dp_ppeds_ops *dp_ops = NULL;
+ 	uint32_t i;
+ 
++	if (!ops || !ops->get_tx_desc_many || !ops->release_tx_desc_single ||
++	    !ops->set_tcl_prod_idx || !ops->set_reo_cons_idx ||
++	    !ops->get_tcl_cons_idx || !ops->get_reo_prod_idx ||
++	    !ops->release_rx_desc || !ops->enable_tx_consume_intr ||
++	    !ops->notify_napi_done) {
++		ppe_ds_err("Missing PPE-DS WLAN callbacks\n");
++		return NULL;
++	}
++
+ 	dp_ops = nss_dp_ppeds_get_ops();
+ 	if (!dp_ops || !dp_ops->alloc) {
+ 		printk("NULL EDMA operation in PPE-DS alloc API\n");
+diff --git a/drv/ppe_ds/ppe_ds.h b/drv/ppe_ds/ppe_ds.h
+index 997a171..4bd4afc 100644
+--- a/drv/ppe_ds/ppe_ds.h
++++ b/drv/ppe_ds/ppe_ds.h
+@@ -119,6 +119,7 @@ struct ppe_ds_node_config {
+ struct ppe_ds {
+ 	struct napi_struct napi;		/* NAPI structure */
+ 	struct hrtimer timer;			/* HR timer */
++	unsigned int timer_cpu;			/* Preferred polling CPU */
+ 	struct net_device napi_ndev;		/* Dummy NAPI device */
+ 	bool timer_enabled;			/* Timer enabled flag */
+ 	bool en_process_irq;			/* Safe to handle irq */
+diff --git a/drv/ppe_ds/ppe_ds_main.c b/drv/ppe_ds/ppe_ds_main.c
+index b7100d7..03495e6 100644
+--- a/drv/ppe_ds/ppe_ds_main.c
++++ b/drv/ppe_ds/ppe_ds_main.c
+@@ -86,6 +86,12 @@ static int __init ppe_ds_module_init(void)
+ {
+ 	uint32_t i;
+ 
++	/* The generic DP entry point is exported even with PPEDS disabled. */
++	if (!nss_dp_ppeds_get_ops()) {
++		ppe_ds_err("Direct switch support is disabled in qca-nss-dp\n");
++		return -EOPNOTSUPP;
++	}
++
+ 	for (i = 0; i < PPE_DS_MAX_NODE; i++) {
+ 		rwlock_init(&ppe_ds_node_cfg[i].lock);
+ 		ppe_ds_node_cfg[i].node_state = PPE_DS_NODE_STATE_AVAIL;
+diff --git a/drv/ppe_ds/ppe_ds_stats.c b/drv/ppe_ds/ppe_ds_stats.c
+index 2fa5860..f239fea 100644
+--- a/drv/ppe_ds/ppe_ds_stats.c
++++ b/drv/ppe_ds/ppe_ds_stats.c
+@@ -51,11 +51,12 @@ static int ppe_ds_node_stats_open(struct inode *inode, struct file *file)
+  * ppe_ds_node_stats_general_file_ops
+  *	File operations for DS Node stats
+  */
+-const struct file_operations ppe_ds_node_stats_file_ops = {
++static const struct file_operations ppe_ds_node_stats_file_ops = {
++	.owner = THIS_MODULE,
+ 	.open = ppe_ds_node_stats_open,
+ 	.read = seq_read,
+ 	.llseek = seq_lseek,
+-	.release = seq_release,
++	.release = single_release,
+ };
+ 
+ /*
+@@ -76,18 +77,18 @@ int ppe_ds_node_stats_debugfs_init(void)
+ {
+ 	struct dentry *root = ppe_drv_get_dentry();
+ 
+-	if (!root) {
++	if (IS_ERR_OR_NULL(root)) {
+ 		ppe_ds_warn("Unable to get root stats directory\n");
+ 		return -1;
+ 	}
+ 
+ 	dbgfs = debugfs_create_dir("ppe_ds", root);
+-	if (!dbgfs) {
++	if (IS_ERR_OR_NULL(dbgfs)) {
+ 		ppe_ds_warn("%p: Unable to create debugfs stats directory in debugfs\n", dbgfs);
+ 		return -1;
+ 	}
+ 
+-	if (!debugfs_create_file("ppe_ds_node_stats", S_IRUGO, dbgfs, NULL, &ppe_ds_node_stats_file_ops)) {
++	if (IS_ERR_OR_NULL(debugfs_create_file("ppe_ds_node_stats", 0444, dbgfs, NULL, &ppe_ds_node_stats_file_ops))) {
+ 		ppe_ds_warn("%p: Unable to create common statistics file entry in debugfs\n", dbgfs);
+ 		goto debugfs_dir_failed;
+ 	}
+diff --git a/drv/ppe_rule/ppe_acl/ppe_acl.c b/drv/ppe_rule/ppe_acl/ppe_acl.c
+index 141a17d..6f3ea24 100644
+--- a/drv/ppe_rule/ppe_acl/ppe_acl.c
++++ b/drv/ppe_rule/ppe_acl/ppe_acl.c
+@@ -184,7 +184,7 @@ static void ppe_acl_rule_free(struct kref *kref)
+  * ppe_acl_rule_process_skb()
+  *	Process the packet based on ACL rule.
+  */
+-bool ppe_acl_rule_process_skb(void *appdata, struct sk_buff *skb, struct ppe_drv_acl_metadata *acl_info)
++static bool ppe_acl_rule_process_skb(void *appdata, struct sk_buff *skb, struct ppe_drv_acl_metadata *acl_info)
+ {
+ 	struct ppe_acl_base *acl_g = &ppe_acl_gbl;
+ 	struct ppe_acl_rule_hw_ind_map *acl_hw_map = NULL;
+@@ -229,7 +229,7 @@ bool ppe_acl_rule_process_skb(void *appdata, struct sk_buff *skb, struct ppe_drv
+  * ppe_acl_rule_flow_del_cb()
+  *	 Flow delete callback for n-tuple match.
+  */
+-bool ppe_acl_rule_flow_del_cb(void *app_data, struct ppe_drv_acl_flow_bind *info)
++static bool ppe_acl_rule_flow_del_cb(void *app_data, struct ppe_drv_acl_flow_bind *info)
+ {
+ 	struct ppe_acl_base *acl_g = &ppe_acl_gbl;
+ 	struct ppe_acl *acl;
+@@ -264,7 +264,7 @@ bool ppe_acl_rule_flow_del_cb(void *app_data, struct ppe_drv_acl_flow_bind *info
+  * ppe_acl_rule_flow_add_cb()
+  *	 Return a service code corresponding to rule ID for n-tuple match.
+  */
+-bool ppe_acl_rule_flow_add_cb(void *app_data, struct ppe_drv_acl_flow_bind *info)
++static bool ppe_acl_rule_flow_add_cb(void *app_data, struct ppe_drv_acl_flow_bind *info)
+ {
+ 	struct ppe_acl_base *acl_g = &ppe_acl_gbl;
+ 	struct ppe_acl *acl;
+@@ -2456,7 +2456,7 @@ EXPORT_SYMBOL(ppe_acl_rule_create);
+  * ppe_acl_hw_ind_map_entries_free()
+  *	Free the ACL hw index map table.
+  */
+-void ppe_acl_hw_ind_map_entries_free(struct ppe_acl_rule_hw_ind_map *acl_hw_map)
++static void ppe_acl_hw_ind_map_entries_free(struct ppe_acl_rule_hw_ind_map *acl_hw_map)
+ {
+ 	vfree(acl_hw_map);
+ }
+@@ -2465,7 +2465,7 @@ void ppe_acl_hw_ind_map_entries_free(struct ppe_acl_rule_hw_ind_map *acl_hw_map)
+  * ppe_acl_hw_ind_map_entries_alloc()
+  *	Allocates and initialize the ACL hw index map.
+  */
+-struct ppe_acl_rule_hw_ind_map *ppe_acl_hw_ind_map_entries_alloc(void)
++static struct ppe_acl_rule_hw_ind_map *ppe_acl_hw_ind_map_entries_alloc(void)
+ {
+ 	struct ppe_acl_base *acl_g = &ppe_acl_gbl;
+ 	struct ppe_acl_rule_hw_ind_map *acl_hw_map = NULL;
+diff --git a/drv/ppe_rule/ppe_acl/ppe_acl_dump.c b/drv/ppe_rule/ppe_acl/ppe_acl_dump.c
+index 9e3464b..3c37257 100644
+--- a/drv/ppe_rule/ppe_acl/ppe_acl_dump.c
++++ b/drv/ppe_rule/ppe_acl/ppe_acl_dump.c
+@@ -64,7 +64,7 @@ static const char *ppe_acl_dump_slice_type_str[] = {
+  * ppe_acl_dump_write_reset()
+  *	Reset the msg buffer, specifying a new initial prefix
+  */
+-int ppe_acl_dump_write_reset(struct ppe_acl_dump_instance *adi, char *base_prefix)
++static int ppe_acl_dump_write_reset(struct ppe_acl_dump_instance *adi, char *base_prefix)
+ {
+ 	int result;
+ 
+@@ -86,7 +86,7 @@ int ppe_acl_dump_write_reset(struct ppe_acl_dump_instance *adi, char *base_prefi
+  * ppe_acl_dump_prefix_add()
+  *	Add another level to the prefix
+  */
+-int ppe_acl_dump_prefix_add(struct ppe_acl_dump_instance *adi, char *prefix)
++static int ppe_acl_dump_prefix_add(struct ppe_acl_dump_instance *adi, char *prefix)
+ {
+ 	int pxsz;
+ 	int pxremain;
+@@ -110,7 +110,7 @@ int ppe_acl_dump_prefix_add(struct ppe_acl_dump_instance *adi, char *prefix)
+  * ppe_acl_dump_prefix_index_add()
+  *	Add another level (numeric) to the prefix
+  */
+-int ppe_acl_dump_prefix_index_add(struct ppe_acl_dump_instance *adi, uint32_t index)
++static int ppe_acl_dump_prefix_index_add(struct ppe_acl_dump_instance *adi, uint32_t index)
+ {
+ 	int pxsz;
+ 	int pxremain;
+@@ -133,7 +133,7 @@ int ppe_acl_dump_prefix_index_add(struct ppe_acl_dump_instance *adi, uint32_t in
+  * ppe_acl_dump_prefix_remove()
+  *	Remove level from the prefix
+  */
+-int ppe_acl_dump_prefix_remove(struct ppe_acl_dump_instance *adi)
++static int ppe_acl_dump_prefix_remove(struct ppe_acl_dump_instance *adi)
+ {
+ 	int pxsz;
+ 
+@@ -148,7 +148,7 @@ int ppe_acl_dump_prefix_remove(struct ppe_acl_dump_instance *adi)
+  * ppe_acl_dump_write()
+  *	Write out to the message buffer, prefix is added automatically.
+  */
+-int ppe_acl_dump_write(struct ppe_acl_dump_instance *adi, char *name, char *fmt, ...)
++static int ppe_acl_dump_write(struct ppe_acl_dump_instance *adi, char *name, char *fmt, ...)
+ {
+ 	int remain;
+ 	char *ptr;
+@@ -190,7 +190,7 @@ int ppe_acl_dump_write(struct ppe_acl_dump_instance *adi, char *name, char *fmt,
+  * ppe_acl_dump_one()
+  *	Fill ACL dump information for one ACL rule.
+  */
+-int ppe_acl_dump_one(struct ppe_acl_dump_instance *adi, struct ppe_acl *acl)
++static int ppe_acl_dump_one(struct ppe_acl_dump_instance *adi, struct ppe_acl *acl)
+ {
+ 	int result;
+ 	uint64_t pkts, bytes;
+diff --git a/drv/ppe_rule/ppe_mirror/ppe_mirror.c b/drv/ppe_rule/ppe_mirror/ppe_mirror.c
+index 5a6547a..99288b6 100644
+--- a/drv/ppe_rule/ppe_mirror/ppe_mirror.c
++++ b/drv/ppe_rule/ppe_mirror/ppe_mirror.c
+@@ -29,7 +29,7 @@ struct ppe_mirror gbl_ppe_mirror = {0};
+  * ppe_mirror_process_skb()
+  *	Process mirrored packets from PPE.
+  */
+-bool ppe_mirror_process_skb(void *appdata, struct sk_buff *skb, void *info)
++static bool ppe_mirror_process_skb(void *appdata, struct sk_buff *skb, void *info)
+ {
+ 	struct ppe_mirror *mirror_g = &gbl_ppe_mirror;
+ 	struct ppe_drv_cc_metadata *cc_info = (struct ppe_drv_cc_metadata *)info;
+@@ -169,7 +169,7 @@ static inline struct ppe_mirror_group_info *ppe_mirror_group_alloc(void)
+  *	Serach the group info for the ACL index.
+  *	Create one if it does not exists.
+  */
+-ppe_mirror_ret_t ppe_mirror_get_group_info_for_acl(struct ppe_mirror *mirror_g,
++static ppe_mirror_ret_t ppe_mirror_get_group_info_for_acl(struct ppe_mirror *mirror_g,
+ 						   struct ppe_mirror_acl_mapping_info *map_info,
+ 						   struct ppe_mirror_group_info **group_info)
+ {
+diff --git a/drv/ppe_rule/ppe_policer/ppe_policer.c b/drv/ppe_rule/ppe_policer/ppe_policer.c
+index 481490f..6430503 100644
+--- a/drv/ppe_rule/ppe_policer/ppe_policer.c
++++ b/drv/ppe_rule/ppe_policer/ppe_policer.c
+@@ -23,7 +23,7 @@ struct ppe_policer_base gbl_ppe_policer = {0};
+  * ppe_policer_alloc
+  *	Alloc ppe policer alloc
+  */
+-struct ppe_policer *ppe_policer_alloc(void)
++static struct ppe_policer *ppe_policer_alloc(void)
+ {
+ 	/*
+ 	 * Allocate memory for a new rule
+@@ -38,7 +38,7 @@ struct ppe_policer *ppe_policer_alloc(void)
+  * ppe_policer_free
+  *	Alloc ppe policer free
+  */
+-void ppe_policer_free(struct ppe_policer *pol)
++static void ppe_policer_free(struct ppe_policer *pol)
+ {
+ 	kfree(pol);
+ }
+@@ -491,12 +491,12 @@ ppe_policer_ret_t ppe_policer_create(struct ppe_policer_create_info *create)
+ EXPORT_SYMBOL(ppe_policer_create);
+ 
+ #ifdef NSS_PPE_RULE_IPQ53XX
+-bool ppe_policer_rule_flow_add_cb(void *app_data, struct ppe_drv_policer_flow *info)
++static bool ppe_policer_rule_flow_add_cb(void *app_data, struct ppe_drv_policer_flow *info)
+ {
+ 	return true;
+ }
+ 
+-bool ppe_policer_rule_flow_del_cb(void *app_data, struct ppe_drv_policer_flow *info)
++static bool ppe_policer_rule_flow_del_cb(void *app_data, struct ppe_drv_policer_flow *info)
+ {
+ 	return true;
+ }
+@@ -506,7 +506,7 @@ bool ppe_policer_rule_flow_del_cb(void *app_data, struct ppe_drv_policer_flow *i
+  * ppe_policer_rule_flow_del_cb()
+  *	 Flow delete callback.
+  */
+-bool ppe_policer_rule_flow_del_cb(void *app_data, struct ppe_drv_policer_flow *info)
++static bool ppe_policer_rule_flow_del_cb(void *app_data, struct ppe_drv_policer_flow *info)
+ {
+ 	struct ppe_policer_base *g_policer = &gbl_ppe_policer;
+ 	struct ppe_policer *pol;
+@@ -540,7 +540,7 @@ bool ppe_policer_rule_flow_del_cb(void *app_data, struct ppe_drv_policer_flow *i
+  * ppe_policer_rule_flow_add_cb()
+  *	 Return a service code corresponding to rule ID for n-tuple match.
+  */
+-bool ppe_policer_rule_flow_add_cb(void *app_data, struct ppe_drv_policer_flow *info)
++static bool ppe_policer_rule_flow_add_cb(void *app_data, struct ppe_drv_policer_flow *info)
+ {
+ 	struct ppe_policer_base *g_policer = &gbl_ppe_policer;
+ 	struct ppe_acl_rule_flow_policer flow_rule = {0};
+diff --git a/drv/ppe_vp/ppe_vp.c b/drv/ppe_vp/ppe_vp.c
+index 8333f6c..da42646 100644
+--- a/drv/ppe_vp/ppe_vp.c
++++ b/drv/ppe_vp/ppe_vp.c
+@@ -31,7 +31,6 @@ static netdev_tx_t ppe_vp_start_xmit(struct sk_buff *skb, struct net_device *vp_
+ 	struct ppe_vp *vp = vp_priv->vp;
+ 
+ 	if (unlikely(!ppe_vp_tx_to_ppe(vp->port_num, skb))) {
+-		skb->fast_xmit = 0;
+ 		dev_kfree_skb_any(skb);
+ 	}
+ 
+@@ -531,20 +530,9 @@ static struct ppe_vp *__ppe_vp_alloc(struct net_device *netdev, struct ppe_vp_ai
+ 	vp->vp_stats.misc_info.netdev_if_num = netdev->ifindex;
+ 	vp->vp_stats.misc_info.ppe_port_num = pp_num;
+ 
+-	/*
+-	 * Check if the virtual port device has registered a callback
+-	 * to use. If not, we try to fast-transmit
+-	 */
+-	if (vpai->dst_cb) {
+-		vp->dst_cb = vpai->dst_cb;
+-		vp->dst_cb_data = vpai->dst_cb_data;
+-	} else {
+-		/*
+-		 * TODO: To be dynamically toggled when qdisc is enabled
+-		 * on the interface.
+-		 */
+-		vp->flags |= PPE_VP_FLAG_VP_FAST_XMIT;
+-	}
++	/* Without a client callback use dev_queue_xmit() and Linux qdisc. */
++	vp->dst_cb = vpai->dst_cb;
++	vp->dst_cb_data = vpai->dst_cb_data;
+ 
+ 	if (vpai->dst_list_cb) {
+ 		vp->dst_list_cb = vpai->dst_list_cb;
+diff --git a/drv/ppe_vp/ppe_vp_base.c b/drv/ppe_vp/ppe_vp_base.c
+index 03a966d..56e7745 100644
+--- a/drv/ppe_vp/ppe_vp_base.c
++++ b/drv/ppe_vp/ppe_vp_base.c
+@@ -18,7 +18,7 @@
+ #include "ppe_vp_rx.h"
+ 
+ struct ppe_vp_base vp_base;
+-int vp_enable __read_mostly = 0;
++static int vp_enable __read_mostly = 1;
+ 
+ /*
+  * ppe_vp_base_feature_enable()
+@@ -44,7 +44,7 @@ static void ppe_vp_base_feature_disable(struct ppe_vp_base *pvb)
+  *
+  * Only disabled allocation of new VPs. Old VPs are not destroyed.
+  */
+-static int ppe_vp_enable_handler(struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
++static int ppe_vp_enable_handler(const struct ctl_table *ctl, int write, void *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+ 	struct ppe_vp_base *pvb = &vp_base;
+@@ -55,14 +55,13 @@ static int ppe_vp_enable_handler(struct ctl_table *ctl, int write, void __user *
+ 	}
+ 
+ 	if (write) {
++		spin_lock_bh(&pvb->lock);
+ 		if (vp_enable) {
+ 			ppe_vp_base_feature_enable(pvb);
+-			ppe_vp_info("%px: VP feature enabled\n", pvb);
+-			return ret;
++		} else {
++			ppe_vp_base_feature_disable(pvb);
+ 		}
+-
+-		ppe_vp_base_feature_disable(pvb);
+-		ppe_vp_info("%px: VP feature disabled\n", pvb);
++		spin_unlock_bh(&pvb->lock);
+ 	}
+ 
+ 	return ret;
+@@ -79,8 +78,7 @@ static struct ctl_table nss_ppe_vp_feature[] = {
+ 		.maxlen			= sizeof(int),
+ 		.mode			= 0644,
+ 		.proc_handler		= &ppe_vp_enable_handler,
+-	},
+-	{ }
++	}
+ };
+ 
+ /*
+@@ -185,6 +183,10 @@ struct ppe_vp *ppe_vp_base_alloc_vp(uint8_t port_num)
+ 	 * Using spin lock to write to a RCU object.
+ 	 */
+ 	spin_lock_bh(&pvb->lock);
++	if (!(pvb->flags & PPE_VP_BASE_FLAG_ENABLE_FEATURE)) {
++		spin_unlock_bh(&pvb->lock);
++		return NULL;
++	}
+ 	vp = rcu_dereference_protected(pvt->vp_allocator[vp_idx], 1);
+ 	if (vp) {
+ 		ppe_vp_warn("%px: VP %px at idx (port num) %u is already in use", pvb, vp, vp_idx);
+@@ -220,7 +222,9 @@ static void ppe_vp_base_deinit(void)
+ 	pvt = &pvb->vp_table;
+ 	for (i = 0; i < PPE_DRV_VIRTUAL_MAX; i++) {
+ 		RCU_INIT_POINTER(pvt->vp_allocator[i], NULL);
+-		synchronize_rcu();
++	}
++	synchronize_rcu();
++	for (i = 0; i < PPE_DRV_VIRTUAL_MAX; i++) {
+ 		vp = &pvt->vp_pool[i];
+ 
+ 		ret = ppe_vp_stats_deinit(vp);
+@@ -251,7 +255,7 @@ static void ppe_vp_base_deinit(void)
+  *
+  * This API handles the base infra structure of the VP.
+  */
+-static void ppe_vp_base_init(void)
++static int ppe_vp_base_init(void)
+ {
+ 	struct ppe_vp_base *pvb = &vp_base;
+ 	struct ppe_vp_table *pvt;
+@@ -270,7 +274,9 @@ static void ppe_vp_base_init(void)
+ 		ret = ppe_vp_stats_init(vp);
+ 		if (ret != PPE_VP_STATUS_SUCCESS) {
+ 			ppe_vp_warn("%px: Unable to initialize VP %px statistics at idx %d", pvb, vp, i);
+-			return;
++			while (i > 0)
++				ppe_vp_stats_deinit(&pvt->vp_pool[--i]);
++			return -ENOMEM;
+ 		}
+ 	}
+ 
+@@ -279,6 +285,7 @@ static void ppe_vp_base_init(void)
+ 	spin_lock_init(&pvb->lock);
+ 
+ 	ppe_vp_trace("%px: Allocated %d VPs, active vp %d", pvb, PPE_DRV_VIRTUAL_MAX, pvt->active_vp);
++	return 0;
+ }
+ 
+ /*
+@@ -288,28 +295,28 @@ static void ppe_vp_base_init(void)
+ static int __init ppe_vp_base_module_init(void)
+ {
+ 	struct ppe_vp_base *pvb = &vp_base;
++	int ret;
+ 
+ 	/*
+ 	 * Allocate the VP base infrastructure.
+ 	 */
+-	ppe_vp_base_init();
++	ret = ppe_vp_base_init();
++	if (ret)
++		return ret;
+ 
+ 	pvb->edma_vp_dev = nss_dp_vp_init();
+ 	if (!pvb->edma_vp_dev) {
+ 		ppe_vp_warn("%px: Virtual port DP initialization failed", pvb);
+-		return -EINVAL;
++		ppe_vp_base_deinit();
++		return -ENODEV;
+ 	}
+ 
+ 	pvb->vp_hdr = register_sysctl("ppe/ppe_vp", nss_ppe_vp_feature);
+ 	if (!pvb->vp_hdr) {
+ 		ppe_vp_warn("%px: Unable to register sysctl table for PPE virtual port\n", pvb);
+-		return -EINVAL;
+-	}
+-
+-	pvb->dentry = ppe_drv_get_dentry();
+-	if (!pvb->dentry) {
+-		ppe_vp_warn("%px: Invalid PPE dentry", pvb);
+-		return -EINVAL;
++		nss_dp_vp_deinit(pvb->edma_vp_dev);
++		ppe_vp_base_deinit();
++		return -ENOMEM;
+ 	}
+ 
+ 	ppe_vp_base_stats_init(pvb);
+@@ -334,7 +341,8 @@ static void __exit ppe_vp_base_module_exit(void)
+ 	struct ppe_vp_base *pvb = &vp_base;
+ 
+ 	nss_dp_vp_rx_unregister_cb();
+-	del_timer_sync(&pvb->hw_port_stats_timer);
++	timer_shutdown_sync(&pvb->hw_port_stats_timer);
++	debugfs_remove_recursive(pvb->dentry);
+ 
+ 	if (pvb->vp_hdr) {
+ 		unregister_sysctl_table(pvb->vp_hdr);
+diff --git a/drv/ppe_vp/ppe_vp_rx.c b/drv/ppe_vp/ppe_vp_rx.c
+index dbf929a..3356c50 100644
+--- a/drv/ppe_vp/ppe_vp_rx.c
++++ b/drv/ppe_vp/ppe_vp_rx.c
+@@ -19,6 +19,7 @@
+ #include <linux/etherdevice.h>
+ #include <ppe_drv_port.h>
+ #include "ppe_vp_base.h"
++#include "ppe_vp_rx.h"
+ 
+ extern struct ppe_vp_base vp_base;
+ 
+@@ -32,14 +33,6 @@ bool ppe_vp_rx_process_cb(struct ppe_vp_cb_info *info, void *cb_data)
+ 	struct net_device *dev = skb->dev;
+ 
+ 	skb->protocol = eth_type_trans(skb, dev);
+-	skb->fast_xmit = 0;
+-
+-	/*
+-	 * Reset the below flags in case any of DS flow is exceptioned.
+-	 */
+-	skb->fast_recycled = 0;
+-	skb->recycled_for_ds = 0;
+-
+ 	netif_receive_skb(skb);
+ 	return true;
+ }
+@@ -212,23 +205,8 @@ void ppe_vp_rx_dp_cb(struct sk_buff *skb, struct nss_dp_vp_rx_info *rxi)
+ 		rx_stats->rx_bytes +=skb->len;
+ 		u64_stats_update_end(&rx_stats->syncp);
+ 
+-		/*
+-		 * TODO: update l3 and l4 checksum if needed
+-		 */
+-		skb->ip_summed = CHECKSUM_COMPLETE;
+-
+-		/*
+-		 * If it can be, try forwarding through fast_xmit.
+-		 */
+-		if (likely(dvp->flags & PPE_VP_FLAG_VP_FAST_XMIT)) {
+-			if (unlikely(!dev_fast_xmit_vp(skb, dev))) {
+-				atomic64_inc(&vp_base.base_stats.rx_fastxmit_fails);
+-				dev_queue_xmit(skb);
+-			}
+-
+-			rcu_read_unlock();
+-			return;
+-		}
++		/* EDMA reports validation status, not a full skb->csum. */
++		skb->ip_summed = rxi->ip_summed;
+ 
+ 		/*
+ 		 * Destination VP user would consume the skb.
+@@ -243,13 +221,21 @@ void ppe_vp_rx_dp_cb(struct sk_buff *skb, struct nss_dp_vp_rx_info *rxi)
+ 						dropped by user\n", dvp, rxi->dvp, dev->name, skb);
+ 			}
+ 		} else {
+-			/*
+-			 * No registered callback with vp, forward through kernel.
+-			 */
+-			struct ethhdr *ethh;
+-			ethh = (struct ethhdr *)skb->data;
+-			skb->protocol = ethh->h_proto;
+-			skb_set_network_header(skb, rxi->l3offset);
++			/* Linux qdisc transmit. L3 VPs already removed the fake MAC. */
++			if (dvp->vp_type == PPE_VP_TYPE_SW_L3) {
++				skb_reset_network_header(skb);
++			} else if (likely(pskb_may_pull(skb, ETH_HLEN))) {
++				skb_reset_mac_header(skb);
++				skb->protocol = eth_hdr(skb)->h_proto;
++				skb_set_network_header(skb, rxi->l3offset);
++			} else {
++				u64_stats_update_begin(&rx_stats->syncp);
++				rx_stats->rx_drops++;
++				u64_stats_update_end(&rx_stats->syncp);
++				rcu_read_unlock();
++				dev_kfree_skb_any(skb);
++				return;
++			}
+ 			dev_queue_xmit(skb);
+ 		}
+ 
+diff --git a/drv/ppe_vp/ppe_vp_stats.c b/drv/ppe_vp/ppe_vp_stats.c
+index 07a499f..bd3a20d 100644
+--- a/drv/ppe_vp/ppe_vp_stats.c
++++ b/drv/ppe_vp/ppe_vp_stats.c
+@@ -303,10 +303,11 @@ static int ppe_vp_stats_open(struct inode *inode, struct file *file)
+  *	File operations for PPE-VP (also base) stats
+  */
+ static const struct file_operations ppe_vp_stats_ops = {
++		.owner = THIS_MODULE,
+ 		.open = ppe_vp_stats_open,
+ 		.read = seq_read,
+ 		.llseek = seq_lseek,
+-		.release = seq_release,
++		.release = single_release,
+ };
+ 
+ /*
+@@ -378,16 +379,16 @@ ppe_vp_status_t ppe_vp_stats_init(struct ppe_vp *vp)
+  * ppe_vp_base_stats_init()
+  *	Initialize VP base statistics.
+  *
+- * Note: No need to remove the file. The upper level directory removes this file
+- * recursively.
++ * The VP module may unload separately from the parent PPE module.
+  */
+ ppe_vp_status_t ppe_vp_base_stats_init(struct ppe_vp_base *pvb)
+ {
+-	struct dentry *vp_dentry;
+-	vp_dentry = debugfs_create_dir("ppe_vp", pvb->dentry);
+-	if (!debugfs_create_file("vp_stats", S_IRUGO, vp_dentry, pvb, &ppe_vp_stats_ops)) {
+-		ppe_vp_warn("%px: Failed to create debug entry for all VP stats\n", pvb);
+-		return PPE_VP_STATUS_FAILURE;
++	struct dentry *root = ppe_drv_get_dentry();
++
++	if (!IS_ERR_OR_NULL(root)) {
++		pvb->dentry = debugfs_create_dir("ppe_vp", root);
++		if (!IS_ERR_OR_NULL(pvb->dentry))
++			debugfs_create_file("vp_stats", 0444, pvb->dentry, pvb, &ppe_vp_stats_ops);
+ 	}
+ 
+ 	pvb->hw_port_stats_ticks = msecs_to_jiffies(PPE_VP_HW_PORT_STATS_MS);
+diff --git a/drv/ppe_vp/ppe_vp_tx.c b/drv/ppe_vp/ppe_vp_tx.c
+index de05407..470cf52 100644
+--- a/drv/ppe_vp/ppe_vp_tx.c
++++ b/drv/ppe_vp/ppe_vp_tx.c
+@@ -21,6 +21,7 @@
+ #include <ppe_drv_port.h>
+ #include <ppe_drv_sc.h>
+ #include "ppe_vp_base.h"
++#include <ppe_vp_tx.h>
+ 
+ extern struct ppe_vp_base vp_base;
+ 
+@@ -67,13 +68,6 @@ bool ppe_vp_tx_to_ppe(int32_t vp_num, struct sk_buff *skb)
+ 	dptxi.svp = vp_num;
+ 	dptxi.sc = PPE_DRV_SC_SPF_BYPASS;
+ 
+-	/*
+-	 * This would enable making list of skb's while freeing in edma tx complete
+-	 */
+-	if (likely(!skb_is_nonlinear(skb))) {
+-		skb->fast_xmit = 1;
+-	}
+-
+ 	len = skb->len;
+ 
+ 	/*
+@@ -86,7 +80,6 @@ bool ppe_vp_tx_to_ppe(int32_t vp_num, struct sk_buff *skb)
+ 		u64_stats_update_begin(&tx_stats->syncp);
+ 		tx_stats->tx_drops++;
+ 		u64_stats_update_end(&tx_stats->syncp);
+-		skb->fast_xmit = 0;
+ 		dev_kfree_skb_any(skb);
+ 		return true;
+ 	}

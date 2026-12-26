@@ -1,0 +1,29 @@
+Backports 6.18.67, kernel 6.12.122, AArch64, compiler 14.3.0
+compat.ko imports 16 unresolved 0
+ath.ko imports 17 unresolved 0
+ath12k.ko imports 291 unresolved 0
+ sha256 f593f838ae30b7749e1bb4f39ee129531c645fda0de790680cbc259178d6583c
+ depends mac80211,qca-nss-ppe-ds,cfg80211,qca-nss-ppe-vp,qmi_helpers,mhi,qca-nss-ppe,compat
+  ppe_drv_iface_get_by_dev <- qca-nss-ppe
+  ppe_drv_iface_port_idx_get <- qca-nss-ppe
+  ppe_drv_iface_ucast_queue_set <- qca-nss-ppe
+  ppe_drv_port_num_from_dev <- qca-nss-ppe
+  ppe_ds_wlan_get_queue <- qca-nss-ppe-ds
+  ppe_ds_wlan_inst_alloc <- qca-nss-ppe-ds
+  ppe_ds_wlan_inst_free <- qca-nss-ppe-ds
+  ppe_ds_wlan_inst_register <- qca-nss-ppe-ds
+  ppe_ds_wlan_inst_start <- qca-nss-ppe-ds
+  ppe_ds_wlan_inst_stop <- qca-nss-ppe-ds
+  ppe_ds_wlan_is_stopped <- qca-nss-ppe-ds
+  ppe_ds_wlan_refill_ready <- qca-nss-ppe-ds
+  ppe_ds_wlan_set_buffer_geometry <- qca-nss-ppe-ds
+  ppe_ds_wlan_set_poll_mode <- qca-nss-ppe-ds
+  ppe_ds_wlan_sync <- qca-nss-ppe-ds
+  ppe_vp_alloc <- qca-nss-ppe-vp
+  ppe_vp_free <- qca-nss-ppe-vp
+  qca_ecm_neigh_chain <- vmlinux
+qmi_helpers.ko imports 30 unresolved 0
+mac80211.ko imports 348 unresolved 0
+cfg80211.ko imports 161 unresolved 0
+vermagic = 6.12.122 SMP mod_unload aarch64
+PASS 6 wireless modules. Static linkage only. No hardware test.

@@ -1,0 +1,390 @@
+diff --git a/package/firmware/ipq-wifi/Makefile b/package/firmware/ipq-wifi/Makefile
+index 214c4d5..394b8c6 100644
+--- a/package/firmware/ipq-wifi/Makefile
++++ b/package/firmware/ipq-wifi/Makefile
+@@ -36,6 +36,7 @@ ALLWIFIBOARDS:= \
+ 	aruba_ap-303h \
+ 	aruba_ap-325 \
+ 	aruba_ap-365 \
++	askey_sbe1v1k \
+ 	asus_rt-ax89x \
+ 	buffalo_wxr-5950ax12 \
+ 	cambiumnetworks_xe34 \
+@@ -226,6 +227,7 @@ $(eval $(call generate-ipq-wifi-package,aruba_ap-303,Aruba AP-303))
+ $(eval $(call generate-ipq-wifi-package,aruba_ap-303h,Aruba AP-303H))
+ $(eval $(call generate-ipq-wifi-package,aruba_ap-325,Aruba AP-325))
+ $(eval $(call generate-ipq-wifi-package,aruba_ap-365,Aruba AP-365))
++$(eval $(call generate-ipq-wifi-package,askey_sbe1v1k,Askey SBE1V1K))
+ $(eval $(call generate-ipq-wifi-package,asus_rt-ax89x,Asus RT-AX89X))
+ $(eval $(call generate-ipq-wifi-package,buffalo_wxr-5950ax12,Buffalo WXR-5950AX12))
+ $(eval $(call generate-ipq-wifi-package,cambiumnetworks_xe34,Cambium Networks XE3-4))
+diff --git a/target/linux/qualcommbe/files/arch/arm64/boot/dts/qcom/ipq9574-sbe1v1k-radio.dtsi b/target/linux/qualcommbe/files/arch/arm64/boot/dts/qcom/ipq9574-sbe1v1k-radio.dtsi
+new file mode 100644
+index 0000000..6b51411
+--- /dev/null
++++ b/target/linux/qualcommbe/files/arch/arm64/boot/dts/qcom/ipq9574-sbe1v1k-radio.dtsi
+@@ -0,0 +1,233 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
++/*
++ * Spectrum SBE1V1K PCIe wireless links and WSI graph.
++ * Adapted from OpenWrt 31c49dd07660a8c9a3b8a34f6fb66ec37244c948.
++ * RAM-only: no eMMC or NVMEM phandles. Stage each radio's own calibration
++ * before loading ath12k. BDF variants are keyed by the PCIe host domain.
++ */
++
++&{/reserved-memory} {
++	tzapp@49b00000 {
++		no-map;
++		reg = <0 0x49b00000 0 0x600000>;
++	};
++};
++
++&tlmm {
++	pcie1_default: pcie1-default-state {
++		clkreq-n-pins {
++			pins = "gpio25";
++			function = "pcie1_clk";
++			drive-strength = <6>;
++			bias-pull-up;
++		};
++
++		perst-n-pins {
++			pins = "gpio26";
++			function = "gpio";
++			drive-strength = <8>;
++			bias-pull-down;
++			output-low;
++		};
++
++		wake-n-pins {
++			pins = "gpio27";
++			function = "pcie1_wake";
++			drive-strength = <6>;
++			bias-pull-up;
++		};
++	};
++
++	pcie2_default: pcie2-default-state {
++		clkreq-n-pins {
++			pins = "gpio28";
++			function = "pcie2_clk";
++			drive-strength = <6>;
++			bias-pull-up;
++		};
++
++		perst-n-pins {
++			pins = "gpio29";
++			function = "gpio";
++			drive-strength = <8>;
++			bias-pull-down;
++			output-low;
++		};
++
++		wake-n-pins {
++			pins = "gpio30";
++			function = "pcie2_wake";
++			drive-strength = <6>;
++			bias-pull-up;
++		};
++	};
++
++	pcie3_default: pcie3-default-state {
++		clkreq-n-pins {
++			pins = "gpio31";
++			function = "pcie3_clk";
++			drive-strength = <6>;
++			bias-pull-up;
++		};
++
++		perst-n-pins {
++			pins = "gpio32";
++			function = "gpio";
++			drive-strength = <8>;
++			bias-pull-down;
++			output-low;
++		};
++
++		wake-n-pins {
++			pins = "gpio33";
++			function = "pcie3_wake";
++			drive-strength = <6>;
++			bias-pull-up;
++		};
++	};
++};
++
++&pcie1_phy {
++	status = "okay";
++};
++
++&pcie1 {
++	pinctrl-0 = <&pcie1_default>;
++	pinctrl-names = "default";
++
++	perst-gpios = <&tlmm 26 GPIO_ACTIVE_LOW>;
++	wake-gpios = <&tlmm 27 GPIO_ACTIVE_LOW>;
++	status = "okay";
++
++	pcie@0 {
++		device_type = "pci";
++		reg = <0x0 0x0 0x0 0x0 0x0>;
++		#address-cells = <3>;
++		#size-cells = <2>;
++		ranges;
++
++		wifi@0 {
++			compatible = "pci17cb,1109";
++			reg = <0x0 0x0 0x0 0x0 0x0>;
++			qcom,calibration-variant = "Askey-SBE1V1K_1";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++
++					wifi1_wsi_tx: endpoint {
++						remote-endpoint = <&wifi2_wsi_rx>;
++					};
++				};
++
++				port@1 {
++					reg = <1>;
++
++					wifi1_wsi_rx: endpoint {
++						remote-endpoint = <&wifi3_wsi_tx>;
++					};
++				};
++			};
++		};
++	};
++};
++
++&pcie2_phy {
++	status = "okay";
++};
++
++&pcie2 {
++	pinctrl-0 = <&pcie2_default>;
++	pinctrl-names = "default";
++
++	perst-gpios = <&tlmm 29 GPIO_ACTIVE_LOW>;
++	wake-gpios = <&tlmm 30 GPIO_ACTIVE_LOW>;
++	status = "okay";
++
++	pcie@0 {
++		device_type = "pci";
++		reg = <0x0 0x0 0x0 0x0 0x0>;
++		#address-cells = <3>;
++		#size-cells = <2>;
++		ranges;
++
++		wifi@0 {
++			compatible = "pci17cb,1109";
++			reg = <0x0 0x0 0x0 0x0 0x0>;
++			qcom,calibration-variant = "Askey-SBE1V1K_4";
++			qcom,wsi-controller;
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++
++					wifi2_wsi_tx: endpoint {
++						remote-endpoint = <&wifi3_wsi_rx>;
++					};
++				};
++
++				port@1 {
++					reg = <1>;
++
++					wifi2_wsi_rx: endpoint {
++						remote-endpoint = <&wifi1_wsi_tx>;
++					};
++				};
++			};
++		};
++	};
++};
++
++&pcie3_phy {
++	status = "okay";
++};
++
++&pcie3 {
++	pinctrl-0 = <&pcie3_default>;
++	pinctrl-names = "default";
++
++	perst-gpios = <&tlmm 32 GPIO_ACTIVE_LOW>;
++	wake-gpios = <&tlmm 33 GPIO_ACTIVE_LOW>;
++	status = "okay";
++
++	pcie@0 {
++		device_type = "pci";
++		reg = <0x0 0x0 0x0 0x0 0x0>;
++		#address-cells = <3>;
++		#size-cells = <2>;
++		ranges;
++
++		wifi@0 {
++			compatible = "pci17cb,1109";
++			reg = <0x0 0x0 0x0 0x0 0x0>;
++			qcom,calibration-variant = "Askey-SBE1V1K_2";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++
++					wifi3_wsi_tx: endpoint {
++						remote-endpoint = <&wifi1_wsi_rx>;
++					};
++				};
++
++				port@1 {
++					reg = <1>;
++
++					wifi3_wsi_rx: endpoint {
++						remote-endpoint = <&wifi2_wsi_tx>;
++					};
++				};
++			};
++		};
++	};
++};
+diff --git a/target/linux/qualcommbe/files/arch/arm64/boot/dts/qcom/ipq9574-sbe1v1k.dts b/target/linux/qualcommbe/files/arch/arm64/boot/dts/qcom/ipq9574-sbe1v1k.dts
+index b6d294c..971d9d0 100644
+--- a/target/linux/qualcommbe/files/arch/arm64/boot/dts/qcom/ipq9574-sbe1v1k.dts
++++ b/target/linux/qualcommbe/files/arch/arm64/boot/dts/qcom/ipq9574-sbe1v1k.dts
+@@ -1,6 +1,6 @@
+ // SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
+ /*
+- * Spectrum SBE1V1K wired initramfs development target.
++ * Spectrum SBE1V1K initramfs development target.
+  * Adapted from 1451229086/sbe1v1k-wrt-builder, aa9392e39336.
+  * QSDK 12.5 datapath properties and interrupt ordering follow the
+  * Spectrum SBE1V1K FIT supplied with QWRT R26.12.06.
+@@ -12,6 +12,7 @@
+ #include <dt-bindings/gpio/gpio.h>
+ #include "ipq9574-rdp-common.dtsi"
+ #include "ipq9574-nss.dtsi"
++#include "ipq9574-sbe1v1k-radio.dtsi"
+ 
+ / {
+ 	model = "Spectrum SBE1V1K";
+diff --git a/target/linux/qualcommbe/image/ipq95xx.mk b/target/linux/qualcommbe/image/ipq95xx.mk
+index 95b4e4e..6865f31 100644
+--- a/target/linux/qualcommbe/image/ipq95xx.mk
++++ b/target/linux/qualcommbe/image/ipq95xx.mk
+@@ -31,7 +31,7 @@ define Device/spectrum_sbe1v1k
+ 	$(call Device/FitImage)
+ 	DEVICE_VENDOR := Spectrum
+ 	DEVICE_MODEL := SBE1V1K
+-	DEVICE_VARIANT := RAM test (QSDK 12.5 wired PPE)
++	DEVICE_VARIANT := RAM test (QSDK 12.5 PPE and ath12k)
+ 	BOARD_NAME := spectrum_sbe1v1k
+ 	DEVICE_DTS := ipq9574-sbe1v1k
+ 	DEVICE_DTS_CONFIG := config@al02-c4
+@@ -40,6 +40,7 @@ define Device/spectrum_sbe1v1k
+ 	KERNEL_LOADADDR := 0x42200000
+ 	KERNEL_INSTALL :=
+ 	IMAGES :=
+-	DEVICE_PACKAGES := -kmod-qcom-ppe -kmod-pcs-qcom-ipq9574 kmod-hwmon-pwmfan
++	DEVICE_PACKAGES := -kmod-qcom-ppe -kmod-pcs-qcom-ipq9574 kmod-hwmon-pwmfan \
++		kmod-ath12k ath12k-firmware-qcn9274 ipq-wifi-askey_sbe1v1k
+ endef
+ TARGET_DEVICES += spectrum_sbe1v1k
+diff --git a/target/linux/qualcommbe/ipq95xx/base-files/lib/preinit/06_sbe1v1k_radio_hold b/target/linux/qualcommbe/ipq95xx/base-files/lib/preinit/06_sbe1v1k_radio_hold
+new file mode 100644
+index 0000000..ae1b7af
+--- /dev/null
++++ b/target/linux/qualcommbe/ipq95xx/base-files/lib/preinit/06_sbe1v1k_radio_hold
+@@ -0,0 +1,20 @@
++# SPDX-License-Identifier: GPL-2.0-only
++# Keep ath12k out of the initramfs module scan. Its QMI path only warns
++# if calibration is missing, and there is no eMMC on this test profile.
++sbe1v1k_hold_radios() {
++	local pci
++	[ "$(board_name)" = 'spectrum,sbe1v1k' ] || return 0
++	[ "$INITRAMFS" = 1 ] || return 0
++	if [ -f /etc/modules.d/ath12k ]; then
++		mv /etc/modules.d/ath12k /etc/ath12k.manual-load || return 1
++	fi
++	for pci in /sys/bus/pci/devices/000[123]:01:00.0; do
++		[ -w "$pci/driver_override" ] || continue
++		[ "$(cat "$pci/vendor")" = 0x17cb ] || continue
++		[ "$(cat "$pci/device")" = 0x1109 ] || continue
++		[ ! -e "$pci/driver" ] || continue
++		printf '%s\n' sbe1v1k-cal-hold > "$pci/driver_override"
++	done
++}
++
++boot_hook_add preinit_main sbe1v1k_hold_radios
+diff --git a/target/linux/qualcommbe/ipq95xx/base-files/usr/sbin/sbe1v1k-caldata b/target/linux/qualcommbe/ipq95xx/base-files/usr/sbin/sbe1v1k-caldata
+new file mode 100755
+index 0000000..e77cba6
+--- /dev/null
++++ b/target/linux/qualcommbe/ipq95xx/base-files/usr/sbin/sbe1v1k-caldata
+@@ -0,0 +1,57 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0-only
++# Supply per-unit calibration in RAM. Never read a block device or load a module.
++set -eu
++umask 077
++die() { echo "sbe1v1k-caldata: $*" >&2; exit 1; }
++[ "$(cat /tmp/sysinfo/board_name)" = 'spectrum,sbe1v1k' ] || die "wrong board"
++[ -f /etc/ath12k.manual-load ] || die "missing initramfs hold"
++[ ! -e /sys/module/ath12k ] || die "ath12k is already loaded"
++[ "$#" -eq 0 ] || die "place files under /tmp/sbe1v1k-cal and run without arguments"
++src=/tmp/sbe1v1k-cal
++dst=/lib/firmware/ath12k/QCN9274/hw2.0
++[ -d "$src" ] && [ ! -L "$src" ] || die "missing private calibration directory"
++[ -s "$dst/board-2.bin" ] || die "missing board-2.bin"
++bdf=$(sha256sum "$dst/board-2.bin")
++[ "${bdf%% *}" = 57ef9bfb61a00bbf5d1d7e4ea7703ee06cdc451b2264f6007cae7c3d8a17fac5 ] ||
++	die "unexpected BDF, need ipq-wifi-askey_sbe1v1k from v25.12.7"
++
++# Check all three members of the WSI group before lifting the hold.
++for domain in 1 2 3; do
++	addr=000$domain:01:00.0
++	pci=/sys/bus/pci/devices/$addr
++	case "$domain" in
++		1) variant=Askey-SBE1V1K_1 ;;
++		2) variant=Askey-SBE1V1K_4 ;;
++		3) variant=Askey-SBE1V1K_2 ;;
++	esac
++	[ -d "$pci" ] && [ ! -e "$pci/driver" ] || die "$addr missing or bound"
++	[ "$(cat "$pci/vendor")" = 0x17cb ] && [ "$(cat "$pci/device")" = 0x1109 ] ||
++		die "unexpected PCI ID on $addr"
++	[ "$(tr -d '\000' < "$pci/of_node/qcom,calibration-variant")" = "$variant" ] ||
++		die "incorrect device tree variant on $addr"
++	[ "$(cat "$pci/driver_override")" = sbe1v1k-cal-hold ] || die "$addr missing hold"
++	name=cal-pci-$addr.bin
++	for input in "$src/$name" "$src/$name.sha256"; do
++		[ -f "$input" ] && [ ! -L "$input" ] || die "invalid $input"
++	done
++	[ "$(wc -c < "$src/$name")" -eq 184320 ] || die "$name has wrong size"
++	hash=$(sha256sum "$src/$name")
++	[ "${hash%% *}" = "$(cat "$src/$name.sha256")" ] || die "$name checksum mismatch"
++	[ ! -L "$dst/$name" ] || die "$name is a symlink"
++	if [ -e "$dst/$name" ]; then
++		[ -f "$dst/$name" ] && cmp -s "$src/$name" "$dst/$name" ||
++			die "refusing to overwrite $name"
++	fi
++done
++for domain in 1 2 3; do
++	name=cal-pci-000$domain:01:00.0.bin
++	[ -f "$dst/$name" ] || cp "$src/$name" "$dst/$name"
++	chmod 600 "$dst/$name"
++	hash=$(sha256sum "$dst/$name")
++	[ "${hash%% *}" = "$(cat "$src/$name.sha256")" ] || die "$name copy failed"
++done
++for domain in 1 2 3; do
++	printf '\n' > "/sys/bus/pci/devices/000$domain:01:00.0/driver_override"
++done
++echo 'Staged all 3 radio calibration files in RAM. ath12k remains unloaded.'

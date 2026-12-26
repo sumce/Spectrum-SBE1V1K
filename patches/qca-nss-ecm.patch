@@ -1,0 +1,1957 @@
+diff --git a/ecm_classifier.h b/ecm_classifier.h
+index d1ca663..d36b7df 100644
+--- a/ecm_classifier.h
++++ b/ecm_classifier.h
+@@ -150,7 +150,7 @@ struct ecm_classifier_process_response {
+ 	bool drop;					/* Drop packet at hand */
+ 	uint32_t flow_qos_tag;				/* QoS tag to use for the packet */
+ 	uint32_t return_qos_tag;			/* QoS tag to use for the packet */
+-#if defined ECM_CLASSIFIER_DSCP_ENABLE || defined ECM_CLASSIFIER_EMESH_ENABLE || ECM_CLASSIFIER_WIFI_ENABLE
++#if defined ECM_CLASSIFIER_DSCP_ENABLE || defined ECM_CLASSIFIER_EMESH_ENABLE || defined(ECM_CLASSIFIER_WIFI_ENABLE)
+ #ifdef ECM_CLASSIFIER_DSCP_IGS
+ 	uint16_t igs_flow_qos_tag;			/* Ingress QoS tag to use for the packet */
+ 	uint16_t igs_return_qos_tag;			/* Ingress QoS tag to use for the return packet */
+diff --git a/ecm_classifier_default.c b/ecm_classifier_default.c
+index 008a874..a3353a4 100644
+--- a/ecm_classifier_default.c
++++ b/ecm_classifier_default.c
+@@ -32,7 +32,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/ecm_classifier_dscp.c b/ecm_classifier_dscp.c
+index 7789821..71d8541 100644
+--- a/ecm_classifier_dscp.c
++++ b/ecm_classifier_dscp.c
+@@ -31,7 +31,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/ecm_classifier_hyfi.c b/ecm_classifier_hyfi.c
+index 5dc5be1..ce25d4c 100644
+--- a/ecm_classifier_hyfi.c
++++ b/ecm_classifier_hyfi.c
+@@ -31,7 +31,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/ecm_classifier_mscs.c b/ecm_classifier_mscs.c
+index 29202f0..ae781a1 100644
+--- a/ecm_classifier_mscs.c
++++ b/ecm_classifier_mscs.c
+@@ -27,7 +27,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/ecm_classifier_nl.c b/ecm_classifier_nl.c
+index 5096bd5..7c93b9b 100644
+--- a/ecm_classifier_nl.c
++++ b/ecm_classifier_nl.c
+@@ -31,7 +31,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/ecm_classifier_pcc.c b/ecm_classifier_pcc.c
+index c0c3ccd..83873a0 100644
+--- a/ecm_classifier_pcc.c
++++ b/ecm_classifier_pcc.c
+@@ -39,7 +39,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/ecm_conntrack_notifier.c b/ecm_conntrack_notifier.c
+index d4c320c..a11b04b 100644
+--- a/ecm_conntrack_notifier.c
++++ b/ecm_conntrack_notifier.c
+@@ -22,6 +22,7 @@
+  * 	Conntrack notifier functionality.
+  */
+ 
++#include <linux/qca_ecm_events.h>
+ #include <linux/version.h>
+ #include <linux/types.h>
+ #include <linux/ip.h>
+@@ -36,7 +37,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -332,15 +333,9 @@ EXPORT_SYMBOL(ecm_conntrack_ipv4_event);
+  * ecm_conntrack_event()
+  *	Callback event invoked when conntrack connection state changes, currently we handle destroy events to quickly release state
+  */
+-#ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
+ static int ecm_conntrack_event(struct notifier_block *this, unsigned long events, void *ptr)
+-#else
+-static int ecm_conntrack_event(unsigned int events, struct nf_ct_event *item)
+-#endif
+ {
+-#ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
+-	struct nf_ct_event *item = (struct nf_ct_event *)ptr;
+-#endif
++	const struct nf_ct_event *item = ptr;
+ 	struct nf_conn *ct = item->ct;
+ 
+ 	/*
+@@ -387,7 +382,6 @@ static int ecm_conntrack_event(unsigned int events, struct nf_ct_event *item)
+ 	return NOTIFY_DONE;
+ }
+ 
+-#ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
+ /*
+  * struct notifier_block ecm_conntrack_notifier
+  *	Netfilter conntrack event system to monitor connection tracking changes
+@@ -395,15 +389,6 @@ static int ecm_conntrack_event(unsigned int events, struct nf_ct_event *item)
+ static struct notifier_block ecm_conntrack_notifier = {
+ 	.notifier_call	= ecm_conntrack_event,
+ };
+-#else
+-/*
+- * struct nf_ct_event_notifier ecm_conntrack_notifier
+- *	Netfilter conntrack event system to monitor connection tracking changes
+- */
+-static struct nf_ct_event_notifier ecm_conntrack_notifier = {
+-	.fcn	= ecm_conntrack_event,
+-};
+-#endif
+ #endif
+ 
+ /*
+@@ -440,7 +425,7 @@ int ecm_conntrack_notifier_init(struct dentry *dentry)
+ 	/*
+ 	 * Eventing subsystem is available so we register a notifier hook to get fast notifications of expired connections
+ 	 */
+-	result = nf_conntrack_register_notifier(&init_net, &ecm_conntrack_notifier);
++	result = atomic_notifier_chain_register(&qca_ecm_ct_chain, &ecm_conntrack_notifier);
+ 	if (result < 0) {
+ 		DEBUG_ERROR("Can't register nf notifier hook.\n");
+ 		debugfs_remove_recursive(ecm_conntrack_notifier_dentry);
+@@ -454,6 +439,7 @@ int ecm_conntrack_notifier_init(struct dentry *dentry)
+ 	result = nf_ct_netns_get(&init_net, NFPROTO_IPV4);
+ 	if (result < 0) {
+ 		DEBUG_ERROR("Can't hold ipv4 netns.\n");
++		atomic_notifier_chain_unregister(&qca_ecm_ct_chain, &ecm_conntrack_notifier);
+ 		debugfs_remove_recursive(ecm_conntrack_notifier_dentry);
+ 		return result;
+ 	}
+@@ -461,6 +447,7 @@ int ecm_conntrack_notifier_init(struct dentry *dentry)
+ 	result = nf_ct_netns_get(&init_net, NFPROTO_IPV6);
+ 	if (result < 0) {
+ 		DEBUG_ERROR("Can't hold ipv6 netns.\n");
++		atomic_notifier_chain_unregister(&qca_ecm_ct_chain, &ecm_conntrack_notifier);
+ 		nf_ct_netns_put(&init_net, NFPROTO_IPV4);
+ 		debugfs_remove_recursive(ecm_conntrack_notifier_dentry);
+ 		return result;
+@@ -487,7 +474,7 @@ void ecm_conntrack_notifier_exit(void)
+ #ifdef ECM_IPV6_ENABLE
+ 	nf_ct_netns_put(&init_net, NFPROTO_IPV6);
+ #endif
+-	nf_conntrack_unregister_notifier(&init_net, &ecm_conntrack_notifier);
++	atomic_notifier_chain_unregister(&qca_ecm_ct_chain, &ecm_conntrack_notifier);
+ #endif
+ 	/*
+ 	 * Remove the debugfs files recursively.
+diff --git a/ecm_db/ecm_db.c b/ecm_db/ecm_db.c
+index 201f2b9..ba5588f 100644
+--- a/ecm_db/ecm_db.c
++++ b/ecm_db/ecm_db.c
+@@ -29,7 +29,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <net/ip6_route.h>
+diff --git a/ecm_db/ecm_db_connection.c b/ecm_db/ecm_db_connection.c
+index 65431a7..5103d0a 100644
+--- a/ecm_db/ecm_db_connection.c
++++ b/ecm_db/ecm_db_connection.c
+@@ -31,7 +31,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <net/ip6_route.h>
+@@ -696,7 +696,7 @@ EXPORT_SYMBOL(ecm_db_connection_node_address_get);
+ void ecm_db_connection_iface_name_get(struct ecm_db_connection_instance *ci, ecm_db_obj_dir_t dir, char *name_buffer)
+ {
+ 	DEBUG_CHECK_MAGIC(ci, ECM_DB_CONNECTION_INSTANCE_MAGIC, "%px: magic failed", ci);
+-	strlcpy(name_buffer, ci->node[dir]->iface->name, IFNAMSIZ);
++	strscpy(name_buffer, ci->node[dir]->iface->name, IFNAMSIZ);
+ }
+ EXPORT_SYMBOL(ecm_db_connection_iface_name_get);
+ 
+diff --git a/ecm_db/ecm_db_host.c b/ecm_db/ecm_db_host.c
+index 97437d2..ff6c08a 100644
+--- a/ecm_db/ecm_db_host.c
++++ b/ecm_db/ecm_db_host.c
+@@ -28,7 +28,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <net/ip6_route.h>
+diff --git a/ecm_db/ecm_db_iface.c b/ecm_db/ecm_db_iface.c
+index b9257bd..2812edc 100644
+--- a/ecm_db/ecm_db_iface.c
++++ b/ecm_db/ecm_db_iface.c
+@@ -31,7 +31,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <net/ip6_route.h>
+@@ -247,7 +247,7 @@ static int ecm_db_iface_state_get_base(struct ecm_db_iface_instance *ii, struct
+ 	interface_identifier = ii->interface_identifier;
+ 	ae_interface_identifier = ii->ae_interface_identifier;
+ 	spin_lock_bh(&ecm_db_lock);
+-	strlcpy(name, ii->name, IFNAMSIZ);
++	strscpy(name, ii->name, IFNAMSIZ);
+ 	mtu = ii->mtu;
+ 	spin_unlock_bh(&ecm_db_lock);
+ 
+@@ -1178,7 +1178,7 @@ void ecm_db_iface_interface_name_get(struct ecm_db_iface_instance *ii, char *nam
+ {
+ 	DEBUG_CHECK_MAGIC(ii,
+ 		ECM_DB_IFACE_INSTANCE_MAGIC, "%px: magic failed", ii);
+-	strlcpy(name_buffer, ii->name, IFNAMSIZ);
++	strscpy(name_buffer, ii->name, IFNAMSIZ);
+ }
+ EXPORT_SYMBOL(ecm_db_iface_interface_name_get);
+ 
+@@ -2708,7 +2708,7 @@ void ecm_db_iface_add_ethernet(struct ecm_db_iface_instance *ii, uint8_t *addres
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -2760,7 +2760,7 @@ void ecm_db_iface_add_lag(struct ecm_db_iface_instance *ii, uint8_t *address, ch
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -2811,7 +2811,7 @@ void ecm_db_iface_add_bridge(struct ecm_db_iface_instance *ii, uint8_t *address,
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -2862,7 +2862,7 @@ void ecm_db_iface_add_ovs_bridge(struct ecm_db_iface_instance *ii, uint8_t *addr
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -2913,7 +2913,7 @@ void ecm_db_iface_add_macvlan(struct ecm_db_iface_instance *ii, uint8_t *address
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -2964,7 +2964,7 @@ void ecm_db_iface_add_vlan(struct ecm_db_iface_instance *ii, uint8_t *address, u
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -3018,7 +3018,7 @@ void ecm_db_iface_add_map_t(struct ecm_db_iface_instance *ii, struct ecm_db_inte
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -3070,7 +3070,7 @@ void ecm_db_iface_add_gre_tun(struct ecm_db_iface_instance *ii, struct ecm_db_in
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -3122,7 +3122,7 @@ void ecm_db_iface_add_pppoe(struct ecm_db_iface_instance *ii, uint16_t pppoe_ses
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -3175,7 +3175,7 @@ void ecm_db_iface_add_pppol2tpv2(struct ecm_db_iface_instance *ii, struct ecm_db
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -3228,7 +3228,7 @@ void ecm_db_iface_add_pptp(struct ecm_db_iface_instance *ii, struct ecm_db_inter
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -3278,7 +3278,7 @@ void ecm_db_iface_add_unknown(struct ecm_db_iface_instance *ii, uint32_t os_spec
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -3327,7 +3327,7 @@ void ecm_db_iface_add_loopback(struct ecm_db_iface_instance *ii, uint32_t os_spe
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -3386,7 +3386,7 @@ void ecm_db_iface_add_sit(struct ecm_db_iface_instance *ii, struct ecm_db_interf
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -3436,7 +3436,7 @@ void ecm_db_iface_add_tunipip6(struct ecm_db_iface_instance *ii, struct ecm_db_i
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -3489,7 +3489,7 @@ void ecm_db_iface_add_ipsec_tunnel(struct ecm_db_iface_instance *ii, uint32_t os
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -3541,7 +3541,7 @@ void ecm_db_iface_add_rawip(struct ecm_db_iface_instance *ii, uint8_t *address,
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+@@ -3592,7 +3592,7 @@ void ecm_db_iface_add_ovpn(struct ecm_db_iface_instance *ii,
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = type_info->tun_ifnum;
+@@ -3643,7 +3643,7 @@ void ecm_db_iface_add_vxlan(struct ecm_db_iface_instance *ii, uint32_t vni, uint
+ #endif
+ 	ii->arg = arg;
+ 	ii->final = final;
+-	strlcpy(ii->name, name, IFNAMSIZ);
++	strscpy(ii->name, name, IFNAMSIZ);
+ 	ii->mtu = mtu;
+ 	ii->interface_identifier = interface_identifier;
+ 	ii->ae_interface_identifier = ae_interface_identifier;
+diff --git a/ecm_db/ecm_db_listener.c b/ecm_db/ecm_db_listener.c
+index 7baf613..c048211 100644
+--- a/ecm_db/ecm_db_listener.c
++++ b/ecm_db/ecm_db_listener.c
+@@ -28,7 +28,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <net/ip6_route.h>
+diff --git a/ecm_db/ecm_db_mapping.c b/ecm_db/ecm_db_mapping.c
+index 62f6618..68dbffb 100644
+--- a/ecm_db/ecm_db_mapping.c
++++ b/ecm_db/ecm_db_mapping.c
+@@ -28,7 +28,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <net/ip6_route.h>
+diff --git a/ecm_db/ecm_db_multicast.c b/ecm_db/ecm_db_multicast.c
+index bfb2b71..20a141d 100644
+--- a/ecm_db/ecm_db_multicast.c
++++ b/ecm_db/ecm_db_multicast.c
+@@ -31,7 +31,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <net/ip6_route.h>
+diff --git a/ecm_db/ecm_db_node.c b/ecm_db/ecm_db_node.c
+index 505e2f6..ee76b8f 100644
+--- a/ecm_db/ecm_db_node.c
++++ b/ecm_db/ecm_db_node.c
+@@ -31,7 +31,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <net/ip6_route.h>
+diff --git a/ecm_db/ecm_db_timer.c b/ecm_db/ecm_db_timer.c
+index c3c8e39..89a15da 100644
+--- a/ecm_db/ecm_db_timer.c
++++ b/ecm_db/ecm_db_timer.c
+@@ -29,7 +29,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <net/ip6_route.h>
+diff --git a/ecm_interface.c b/ecm_interface.c
+index 25a815d..9de40c1 100644
+--- a/ecm_interface.c
++++ b/ecm_interface.c
+@@ -17,6 +17,8 @@
+  **************************************************************************
+  */
+ 
++#include "ecm_owrt_netdev.h"
++#include <linux/qca_ecm_events.h>
+ #include <linux/version.h>
+ #include <linux/types.h>
+ #include <linux/ip.h>
+@@ -35,7 +37,7 @@
+ #include <net/ip.h>
+ #include <net/tcp.h>
+ #include <net/addrconf.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <linux/inet.h>
+ #include <linux/in6.h>
+@@ -135,6 +137,7 @@
+ #endif
+ #include "ecm_front_end_common.h"
+ 
++#ifdef ECM_QCA_WEXT_EVENTS
+ /*
+  * Peer authorization event coming from WLAN driver.
+  */
+@@ -162,6 +165,8 @@ struct ecm_interface_wifi_event {
+ 
+ static struct ecm_interface_wifi_event __ewn;
+ 
++#endif /* ECM_QCA_WEXT_EVENTS */
++
+ #ifdef ECM_INTERFACE_IPSEC_GLUE_LAYER_SUPPORT_ENABLE
+ /*
+  * Get ipsecmgr tunnel netdevice method
+@@ -327,7 +332,7 @@ EXPORT_SYMBOL(ecm_interface_get_and_hold_dev_master);
+  */
+ static inline struct net_device *ecm_interface_vlan_real_dev(struct net_device *vlan_dev)
+ {
+-	return vlan_dev_next_dev(vlan_dev);
++	return vlan_dev_priv(vlan_dev)->real_dev;
+ }
+ 
+ /*
+@@ -1278,7 +1283,7 @@ static bool ecm_interface_find_route_by_addr_ipv4(ip_addr_t addr, struct ecm_int
+ 	 * it is using to communicate with that IP address.
+ 	 */
+ 	ECM_IP_ADDR_TO_NIN4_ADDR(be_addr, addr);
+-	ecm_rt->rt.rtv4 = ip_route_output(&init_net, be_addr, 0, 0, 0);
++	ecm_rt->rt.rtv4 = ip_route_output(&init_net, be_addr, 0, 0, 0, RT_SCOPE_UNIVERSE);
+ 	if (IS_ERR(ecm_rt->rt.rtv4)) {
+ 		DEBUG_TRACE("No output route to: %pI4n\n", &be_addr);
+ 		return false;
+@@ -1469,7 +1474,7 @@ struct neighbour *ecm_interface_ipv4_neigh_get(ip_addr_t addr)
+ 	__be32 ipv4_addr;
+ 
+ 	ECM_IP_ADDR_TO_NIN4_ADDR(ipv4_addr, addr);
+-	rt = ip_route_output(&init_net, ipv4_addr, 0, 0, 0);
++	rt = ip_route_output(&init_net, ipv4_addr, 0, 0, 0, RT_SCOPE_UNIVERSE);
+ 	if (IS_ERR(rt)) {
+ 		return NULL;
+ 	}
+@@ -1531,7 +1536,7 @@ bool ecm_interface_is_pptp(struct sk_buff *skb, const struct net_device *out)
+ 	 * skip first pass of l2tp/pptp tunnel encapsulated traffic
+ 	 */
+ 	if (out->type == ARPHRD_PPP) {
+-		if (out->priv_flags_ext & IFF_EXT_PPP_PPTP) {
++		if (ecm_netdev_flags(out) & IFF_EXT_PPP_PPTP) {
+ 			return true;
+ 		}
+ 	}
+@@ -1542,7 +1547,7 @@ bool ecm_interface_is_pptp(struct sk_buff *skb, const struct net_device *out)
+ 	}
+ 
+ 	if (in->type == ARPHRD_PPP) {
+-		if (in->priv_flags_ext & IFF_EXT_PPP_PPTP) {
++		if (ecm_netdev_flags(in) & IFF_EXT_PPP_PPTP) {
+ 			dev_put(in);
+ 			return true;
+ 		}
+@@ -1578,7 +1583,7 @@ bool ecm_interface_is_l2tp_packet_by_version(struct sk_buff *skb, const struct n
+ 	/*
+ 	 * skip first pass of l2tp/pptp tunnel encapsulated traffic
+ 	 */
+-	if (out->priv_flags_ext & flag) {
++	if (ecm_netdev_flags(out) & flag) {
+ 		return true;
+ 	}
+ 
+@@ -1587,7 +1592,7 @@ bool ecm_interface_is_l2tp_packet_by_version(struct sk_buff *skb, const struct n
+ 		return true;
+ 	}
+ 
+-	if (in->priv_flags_ext & flag) {
++	if (ecm_netdev_flags(in) & flag) {
+ 		dev_put(in);
+ 		return true;
+ 	}
+@@ -1610,7 +1615,7 @@ bool ecm_interface_is_l2tp_pptp(struct sk_buff *skb, const struct net_device *ou
+ 	/*
+ 	 * skip first pass of l2tp/pptp tunnel encapsulated traffic
+ 	 */
+-	if (out->priv_flags_ext & (IFF_EXT_PPP_L2TPV2 | IFF_EXT_PPP_L2TPV3 |
++	if (ecm_netdev_flags(out) & (IFF_EXT_PPP_L2TPV2 | IFF_EXT_PPP_L2TPV3 |
+ 			       IFF_EXT_PPP_PPTP)) {
+ 		return true;
+ 	}
+@@ -1620,7 +1625,7 @@ bool ecm_interface_is_l2tp_pptp(struct sk_buff *skb, const struct net_device *ou
+ 		return true;
+ 	}
+ 
+-	if (in->priv_flags_ext & (IFF_EXT_PPP_L2TPV2 | IFF_EXT_PPP_L2TPV3 |
++	if (ecm_netdev_flags(in) & (IFF_EXT_PPP_L2TPV2 | IFF_EXT_PPP_L2TPV3 |
+ 			      IFF_EXT_PPP_PPTP)) {
+ 		dev_put(in);
+ 		return true;
+@@ -3299,7 +3304,7 @@ struct ecm_db_iface_instance *ecm_interface_establish_and_ref(struct ecm_front_e
+ 		/*
+ 		 * GRE TAP?
+ 		 */
+-		if (dev->priv_flags_ext & (IFF_EXT_GRE_V4_TAP | IFF_EXT_GRE_V6_TAP)) {
++		if (ecm_netdev_flags(dev) & (IFF_EXT_GRE_V4_TAP | IFF_EXT_GRE_V6_TAP)) {
+ 			interface_type = feci->ae_interface_type_get(feci, dev);
+ 			ae_interface_num = feci->ae_interface_number_by_dev_type_get(dev, interface_type);
+ 
+@@ -3320,7 +3325,7 @@ struct ecm_db_iface_instance *ecm_interface_establish_and_ref(struct ecm_front_e
+ 		/*
+ 		 * L2TPV3 ethernet pseudowire interface
+ 		 */
+-		if (dev->priv_flags_ext & (IFF_EXT_ETH_L2TPV3)) {
++		if (ecm_netdev_flags(dev) & (IFF_EXT_ETH_L2TPV3)) {
+ 			interface_type = feci->ae_interface_type_get(feci, dev);
+ 			ae_interface_num = feci->ae_interface_number_by_dev_type_get(dev, interface_type);
+ 
+@@ -3564,7 +3569,7 @@ identifier_update:
+ 	/*
+ 	 * OVPN Tunnel?
+ 	 */
+-	if ((dev_type == ARPHRD_NONE) && (dev->priv_flags_ext & IFF_EXT_TUN_TAP)) {
++	if ((dev_type == ARPHRD_NONE) && (ecm_netdev_flags(dev) & IFF_EXT_TUN_TAP)) {
+ 		struct net_device *tun_dev = NULL;
+ 		ip_addr_t saddr, daddr;
+ 
+@@ -3630,7 +3635,7 @@ identifier_update:
+ 	 * ppp_is_multilink() and ppp_hold_channels() which acquire same lock
+ 	 */
+ 
+-	if ((dev->priv_flags_ext & IFF_EXT_PPP_L2TPV2) && ppp_is_xmit_locked(dev)) {
++	if ((ecm_netdev_flags(dev) & IFF_EXT_PPP_L2TPV2) && ppp_is_xmit_locked(dev)) {
+ 		if (skb && (skb->skb_iif == dev->ifindex)) {
+ 			struct pppol2tp_common_addr info;
+ 
+@@ -3688,7 +3693,7 @@ identifier_update:
+ #endif
+ 
+ #ifdef ECM_INTERFACE_PPTP_ENABLE
+-	if ((protocol == IPPROTO_GRE) && skb && v4_hdr && (dev->priv_flags_ext & IFF_EXT_PPP_PPTP)) {
++	if ((protocol == IPPROTO_GRE) && skb && v4_hdr && (ecm_netdev_flags(dev) & IFF_EXT_PPP_PPTP)) {
+ 		struct gre_base_hdr *gre_hdr;
+ 		uint16_t proto;
+ 		int ret;
+@@ -3980,7 +3985,7 @@ static uint32_t ecm_interface_multicast_heirarchy_construct_single(struct ecm_fr
+ 				 * Ethernet - but what sub type?
+ 				 */
+ #ifdef ECM_INTERFACE_GRE_TAP_ENABLE
+-				if (dest_dev->priv_flags_ext & (IFF_EXT_GRE_V4_TAP | IFF_EXT_GRE_V6_TAP)) {
++				if (ecm_netdev_flags(dest_dev) & (IFF_EXT_GRE_V4_TAP | IFF_EXT_GRE_V6_TAP)) {
+ 					DEBUG_TRACE("%px: Acceleration not supported for GRE tap flows\n", dest_dev);
+ 					dev_put(dest_dev);
+ 					ecm_db_multicast_copy_if_heirarchy(to_list_single, interface);
+@@ -4817,19 +4822,19 @@ static inline bool ecm_interface_is_tunnel_endpoint(struct sk_buff *skb, struct
+ 		return true;
+ 	}
+ 
+-	if (protocol == IPPROTO_GRE || protocol == IPPROTO_ESP || protocol == IPPROTO_ETHERIP) {
++	if (protocol == IPPROTO_GRE || protocol == IPPROTO_ESP || protocol == ECM_IPPROTO_ETHERIP) {
+ 		return true;
+ 	}
+ 
+ #ifdef ECM_INTERFACE_L2TPV3_ENABLE
+ 	if ((protocol == IPPROTO_L2TP) && (dev->type == ARPHRD_ETHER)
+-			&& (dev->priv_flags_ext & IFF_EXT_ETH_L2TPV3)) {
++			&& (ecm_netdev_flags(dev) & IFF_EXT_ETH_L2TPV3)) {
+ 		return true;
+ 	}
+ #endif
+ 
+ #ifdef ECM_INTERFACE_OVPN_ENABLE
+-	if (dev->type == ARPHRD_NONE && dev->priv_flags_ext & IFF_EXT_TUN_TAP) {
++	if (dev->type == ARPHRD_NONE && ecm_netdev_flags(dev) & IFF_EXT_TUN_TAP) {
+ 		return true;
+ 	}
+ #endif
+@@ -4968,7 +4973,7 @@ int32_t ecm_interface_heirarchy_construct(struct ecm_front_end_connection_instan
+ 	/*
+ 	 * if the address is a local address and indev=l2tp.
+ 	 */
+-	if ((given_src_dev->type == ARPHRD_PPP) && (given_src_dev->priv_flags_ext & IFF_EXT_PPP_L2TPV2) && ppp_is_xmit_locked(given_src_dev)) {
++	if ((given_src_dev->type == ARPHRD_PPP) && (ecm_netdev_flags(given_src_dev) & IFF_EXT_PPP_L2TPV2) && ppp_is_xmit_locked(given_src_dev)) {
+ 		if (!dst_xfrm(skb_dst(skb)) || (dest_dev->type != ECM_ARPHRD_IPSEC_TUNNEL_TYPE)) {
+ 			dev_put(dest_dev);
+ 			dest_dev = given_dest_dev;
+@@ -4984,7 +4989,7 @@ int32_t ecm_interface_heirarchy_construct(struct ecm_front_end_connection_instan
+ 	/*
+ 	 * if the address is a local address and indev=PPTP.
+ 	 */
+-	if (protocol == IPPROTO_GRE && given_dest_dev && (given_dest_dev->priv_flags_ext & IFF_EXT_PPP_PPTP)){
++	if (protocol == IPPROTO_GRE && given_dest_dev && (ecm_netdev_flags(given_dest_dev) & IFF_EXT_PPP_PPTP)){
+ 		dev_put(dest_dev);
+ 		dest_dev = given_dest_dev;
+ 		if (dest_dev) {
+@@ -5647,7 +5652,7 @@ lag_success:
+ 			/*
+ 			 * OVPN ?
+ 			 */
+-			if ((dest_dev_type == ARPHRD_NONE) && (dest_dev->priv_flags_ext & IFF_EXT_TUN_TAP)) {
++			if ((dest_dev_type == ARPHRD_NONE) && (ecm_netdev_flags(dest_dev) & IFF_EXT_TUN_TAP)) {
+ 				DEBUG_TRACE("Net device: %px is OVPN, device name: %s\n", dest_dev, dest_dev->name);
+ 				break;
+ 			}
+@@ -5666,7 +5671,7 @@ lag_success:
+ 			DEBUG_TRACE("%px: Net device: %px is PPP\n", feci, dest_dev);
+ 
+ #ifdef ECM_INTERFACE_L2TPV2_ENABLE
+-			if ((given_src_dev->priv_flags_ext & IFF_EXT_PPP_L2TPV2) && ppp_is_xmit_locked(given_src_dev)) {
++			if ((ecm_netdev_flags(given_src_dev) & IFF_EXT_PPP_L2TPV2) && ppp_is_xmit_locked(given_src_dev)) {
+ 				if (skb->skb_iif == dest_dev->ifindex) {
+ 					DEBUG_TRACE("%px: Net device: %px PPP channel is PPPoL2TPV2\n", feci, dest_dev);
+ 					break;
+@@ -5675,7 +5680,7 @@ lag_success:
+ #endif
+ 
+ #ifdef ECM_INTERFACE_PPTP_ENABLE
+-			if (protocol == IPPROTO_GRE && dest_dev && (dest_dev->priv_flags_ext & IFF_EXT_PPP_PPTP)) {
++			if (protocol == IPPROTO_GRE && dest_dev && (ecm_netdev_flags(dest_dev) & IFF_EXT_PPP_PPTP)) {
+ 				DEBUG_TRACE("%px: Net device: %px PPP channel is PPTP\n", feci, dest_dev);
+ 				break;
+ 			}
+@@ -5947,7 +5952,7 @@ int32_t ecm_interface_multicast_from_heirarchy_construct(struct ecm_front_end_co
+ 	/*
+ 	 * if the address is a local address and indev=l2tp.
+ 	 */
+-	if ((given_src_dev->type == ARPHRD_PPP) && (given_src_dev->priv_flags_ext & IFF_EXT_PPP_L2TPV2) && ppp_is_xmit_locked(given_src_dev)) {
++	if ((given_src_dev->type == ARPHRD_PPP) && (ecm_netdev_flags(given_src_dev) & IFF_EXT_PPP_L2TPV2) && ppp_is_xmit_locked(given_src_dev)) {
+ 		if (!dst_xfrm(skb_dst(skb)) || (dest_dev->type != ECM_ARPHRD_IPSEC_TUNNEL_TYPE)) {
+ 			dev_put(dest_dev);
+ 			dest_dev = given_dest_dev;
+@@ -6162,7 +6167,7 @@ int32_t ecm_interface_multicast_from_heirarchy_construct(struct ecm_front_end_co
+ 				 */
+ 
+ #ifdef ECM_INTERFACE_GRE_TAP_ENABLE
+-				if (dest_dev->priv_flags_ext & (IFF_EXT_GRE_V4_TAP | IFF_EXT_GRE_V6_TAP)) {
++				if (ecm_netdev_flags(dest_dev) & (IFF_EXT_GRE_V4_TAP | IFF_EXT_GRE_V6_TAP)) {
+ 					DEBUG_TRACE("%px: Acceleration not supported for GRE tap flows.\n", dest_dev);
+ 					dev_put(src_dev);
+ 					dev_put(dest_dev);
+@@ -6172,7 +6177,7 @@ int32_t ecm_interface_multicast_from_heirarchy_construct(struct ecm_front_end_co
+ #endif
+ 
+ #ifdef ECM_INTERFACE_L2TPV3_ENABLE
+-				if (dest_dev->priv_flags_ext & (IFF_EXT_ETH_L2TPV3)) {
++				if (ecm_netdev_flags(dest_dev) & (IFF_EXT_ETH_L2TPV3)) {
+ 					DEBUG_TRACE("%px: Acceleration not supported for L2TPV3 flows.\n", dest_dev);
+ 					dev_put(src_dev);
+ 					dev_put(dest_dev);
+@@ -6498,7 +6503,7 @@ int32_t ecm_interface_multicast_from_heirarchy_construct(struct ecm_front_end_co
+ 			DEBUG_TRACE("Net device: %px is PPP\n", dest_dev);
+ 
+ #ifdef ECM_INTERFACE_L2TPV2_ENABLE
+-			if ((given_src_dev->priv_flags_ext & IFF_EXT_PPP_L2TPV2) && ppp_is_xmit_locked(given_src_dev)) {
++			if ((ecm_netdev_flags(given_src_dev) & IFF_EXT_PPP_L2TPV2) && ppp_is_xmit_locked(given_src_dev)) {
+ 				if (skb->skb_iif == dest_dev->ifindex) {
+ 					DEBUG_TRACE("Net device: %px PPP channel is PPPoL2TPV2\n", dest_dev);
+ 					break;
+@@ -6810,7 +6815,19 @@ skip_bridge_refresh:
+ 			stats.rx_bytes = rx_bytes;
+ 			stats.tx_packets = tx_packets;
+ 			stats.tx_bytes = tx_bytes;
+-			br_dev_update_stats(dev, &stats);
++			if (netif_is_bridge_master(dev) && dev->pcpu_stat_type == NETDEV_PCPU_STAT_TSTATS && dev->tstats) {
++				struct pcpu_sw_netstats *pcpu;
++
++				local_bh_disable();
++				pcpu = this_cpu_ptr(dev->tstats);
++				u64_stats_update_begin(&pcpu->syncp);
++				u64_stats_add(&pcpu->rx_packets, stats.rx_packets);
++				u64_stats_add(&pcpu->rx_bytes, stats.rx_bytes);
++				u64_stats_add(&pcpu->tx_packets, stats.tx_packets);
++				u64_stats_add(&pcpu->tx_bytes, stats.tx_bytes);
++				u64_stats_update_end(&pcpu->syncp);
++				local_bh_enable();
++			}
+ 			dev_put(dev);
+ 			continue;
+ 
+@@ -6846,7 +6863,19 @@ skip_bridge_refresh:
+ 			stats.tx_packets = tx_packets;
+ 			stats.tx_bytes = tx_bytes;
+ 			DEBUG_INFO("vlan call to update status:rx pkt:%u tx pkt:%u", rx_packets, tx_packets);
+-			__vlan_dev_update_accel_stats(dev, &stats);
++			if (is_vlan_dev(dev) && vlan_dev_priv(dev)->vlan_pcpu_stats) {
++				struct vlan_pcpu_stats *pcpu;
++
++				local_bh_disable();
++				pcpu = this_cpu_ptr(vlan_dev_priv(dev)->vlan_pcpu_stats);
++				u64_stats_update_begin(&pcpu->syncp);
++				u64_stats_add(&pcpu->rx_packets, stats.rx_packets);
++				u64_stats_add(&pcpu->rx_bytes, stats.rx_bytes);
++				u64_stats_add(&pcpu->tx_packets, stats.tx_packets);
++				u64_stats_add(&pcpu->tx_bytes, stats.tx_bytes);
++				u64_stats_update_end(&pcpu->syncp);
++				local_bh_enable();
++			}
+ 			dev_put(dev);
+ 			continue;
+ #endif
+@@ -7945,31 +7974,11 @@ static int ecm_interface_neigh_mac_update_notify_event(struct notifier_block *nb
+ 						       unsigned long val,
+ 						       void *data)
+ {
+-	struct neigh_mac_update *nmu = (struct neigh_mac_update *)data;
+-
+-	/*
+-	 * If the old and new mac addresses are equal, do nothing.
+-	 * This case shouldn't happen.
+-	 */
+-	if (!ecm_mac_addr_equal(nmu->old_mac, nmu->update_mac)) {
+-		DEBUG_TRACE("old and new mac addresses are equal: %pM\n", nmu->old_mac);
+-		return NOTIFY_DONE;
+-	}
+-
+-	/*
+-	 * If the old mac is zero, do nothing. When a host joins the arp table first
+-	 * time, its old mac comes as zero. We shouldn't handle this case, because
+-	 * there is not any connection in ECM db with zero mac.
+-	 */
+-	if (is_zero_ether_addr(nmu->old_mac)) {
+-		DEBUG_WARN("old mac is zero\n");
+-		return NOTIFY_DONE;
+-	}
+-
+-	DEBUG_TRACE("old mac: %pM new mac: %pM\n", nmu->old_mac, nmu->update_mac);
++	const unsigned char *old_mac = data;
+ 
+-	DEBUG_INFO("neigh mac update notify for node %pM\n", nmu->old_mac);
+-	ecm_interface_node_connections_defunct((uint8_t *)nmu->old_mac, ECM_DB_IP_VERSION_IGNORE);
++	/* Called after releasing neigh->lock, only for changed Ethernet addresses. */
++	if (is_valid_ether_addr(old_mac))
++		ecm_interface_node_connections_defunct((u8 *)old_mac, ECM_DB_IP_VERSION_IGNORE);
+ 
+ 	return NOTIFY_DONE;
+ }
+@@ -7983,6 +7992,7 @@ static struct notifier_block ecm_interface_neigh_mac_update_nb = {
+ };
+ #endif
+ 
++#ifdef ECM_QCA_WEXT_EVENTS
+ /*
+  * ecm_interface_wifi_event_iwevent
+  *	wireless event handler
+@@ -8261,12 +8271,14 @@ int ecm_interface_wifi_event_stop(void)
+ 	return err;
+ }
+ 
++#endif /* ECM_QCA_WEXT_EVENTS */
++
+ #if defined(CONFIG_NET_CLS_ACT) && defined(ECM_CLASSIFIER_DSCP_IGS)
+ /*
+  * ecm_interface_igs_enabled_handler()
+  *	IGS enabled check sysctl node handler.
+  */
+-static int ecm_interface_igs_enabled_handler(struct ctl_table *ctl, int write, void __user *buffer,
++static int ecm_interface_igs_enabled_handler(const struct ctl_table *ctl, int write, void __user *buffer,
+ 		 size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+@@ -8307,7 +8319,7 @@ static int ecm_interface_igs_enabled_handler(struct ctl_table *ctl, int write, v
+  * ecm_interface_src_check_handler()
+  *	Source interface check sysctl node handler.
+  */
+-static int ecm_interface_src_check_handler(struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
++static int ecm_interface_src_check_handler(const struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+ 	int current_value;
+@@ -8361,7 +8373,6 @@ static struct ctl_table ecm_interface_table[] = {
+ 		.proc_handler		= &ecm_interface_igs_enabled_handler,
+ 	},
+ #endif
+-	{ }
+ };
+ 
+ #ifdef ECM_INTERFACE_IPSEC_GLUE_LAYER_SUPPORT_ENABLE
+@@ -8861,6 +8872,8 @@ int ecm_interface_init(void)
+ 	 * Register sysctl table.
+ 	 */
+ 	ecm_interface_ctl_table_header = register_sysctl("net/ecm", ecm_interface_table);
++	if (!ecm_interface_ctl_table_header)
++		return -ENOMEM;
+ 
+ 	result = register_netdevice_notifier(&ecm_interface_netdev_notifier);
+ 	if (result != 0) {
+@@ -8879,12 +8892,14 @@ int ecm_interface_init(void)
+ 	}
+ #endif
+ #ifdef ECM_DB_XREF_ENABLE
+-	neigh_mac_update_register_notify(&ecm_interface_neigh_mac_update_nb);
++	atomic_notifier_chain_register(&qca_ecm_neigh_chain, &ecm_interface_neigh_mac_update_nb);
+ #endif
+ #ifdef ECM_INTERFACE_OVS_BRIDGE_ENABLE
+ 	ovsmgr_notifier_register(&ecm_interface_ovs_notifier);
+ #endif
++#ifdef ECM_QCA_WEXT_EVENTS
+ 	ecm_interface_wifi_event_start();
++#endif
+ 
+ 	return 0;
+ }
+@@ -8903,7 +8918,7 @@ void ecm_interface_exit(void)
+ 
+ 	unregister_netdevice_notifier(&ecm_interface_netdev_notifier);
+ #ifdef ECM_DB_XREF_ENABLE
+-	neigh_mac_update_unregister_notify(&ecm_interface_neigh_mac_update_nb);
++	atomic_notifier_chain_unregister(&qca_ecm_neigh_chain, &ecm_interface_neigh_mac_update_nb);
+ #endif
+ 
+ #if defined(ECM_DB_XREF_ENABLE) && defined(ECM_BAND_STEERING_ENABLE)
+@@ -8916,7 +8931,9 @@ void ecm_interface_exit(void)
+ 		br_fdb_unregister_notify(&ecm_interface_node_br_fdb_delete_nb);
+ 	}
+ #endif
++#ifdef ECM_QCA_WEXT_EVENTS
+ 	ecm_interface_wifi_event_stop();
++#endif
+ 
+ #ifdef ECM_INTERFACE_OVS_BRIDGE_ENABLE
+ 	ovsmgr_notifier_unregister(&ecm_interface_ovs_notifier);
+diff --git a/ecm_state.c b/ecm_state.c
+index 8239115..bb58c31 100644
+--- a/ecm_state.c
++++ b/ecm_state.c
+@@ -21,7 +21,7 @@
+ #include <linux/kthread.h>
+ #include <linux/string.h>
+ #include <linux/debugfs.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <linux/inet.h>
+ #include <linux/ipv6.h>
+diff --git a/ecm_tracker.c b/ecm_tracker.c
+index 9a33dd0..774c2f5 100644
+--- a/ecm_tracker.c
++++ b/ecm_tracker.c
+@@ -32,7 +32,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -1025,7 +1025,7 @@ static bool ecm_tracker_ip_header_helper_udp(struct ecm_tracker_ip_protocols *et
+ static bool ecm_tracker_ip_header_helper_etherip(struct ecm_tracker_ip_protocols *etip, struct ecm_tracker_ip_protocol_header *etiph, struct ecm_tracker_ip_header *ip_hdr,
+ 						struct sk_buff *skb, uint8_t protocol, ecm_tracker_ip_protocol_type_t ecm_ip_protocol, uint32_t offset, uint32_t remain, int16_t *next_hdr)
+ {
+-	DEBUG_ASSERT((protocol == IPPROTO_ETHERIP) && (ecm_ip_protocol == ECM_TRACKER_IP_PROTOCOL_TYPE_ETHERIP), "Bad protocol: %u or ecm_ip_protocol: %d", protocol, ecm_ip_protocol);
++	DEBUG_ASSERT((protocol == ECM_IPPROTO_ETHERIP) && (ecm_ip_protocol == ECM_TRACKER_IP_PROTOCOL_TYPE_ETHERIP), "Bad protocol: %u or ecm_ip_protocol: %d", protocol, ecm_ip_protocol);
+ 
+ 	DEBUG_TRACE("etherip helper skb: %px, protocol: %u, ecm_ip_proto: %d, offset: %u, remain: %u\n", skb, protocol, ecm_ip_protocol, offset, remain);
+ 	if (remain < 16) {
+diff --git a/ecm_tracker_datagram.c b/ecm_tracker_datagram.c
+index 9c04d73..a6b2301 100644
+--- a/ecm_tracker_datagram.c
++++ b/ecm_tracker_datagram.c
+@@ -30,7 +30,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/ecm_tracker_tcp.c b/ecm_tracker_tcp.c
+index b62af45..a7dc3c6 100644
+--- a/ecm_tracker_tcp.c
++++ b/ecm_tracker_tcp.c
+@@ -30,7 +30,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/ecm_tracker_udp.c b/ecm_tracker_udp.c
+index 2d047b4..50117d4 100644
+--- a/ecm_tracker_udp.c
++++ b/ecm_tracker_udp.c
+@@ -30,7 +30,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/ecm_types.h b/ecm_types.h
+index 89317cf..6db85a4 100644
+--- a/ecm_types.h
++++ b/ecm_types.h
+@@ -37,6 +37,9 @@ typedef struct gre_hdr_pptp ecm_gre_hdr_pptp;
+ typedef struct pptp_gre_header ecm_gre_hdr_pptp;
+ #endif
+ 
++/* RFC 3378, distinct from Linux IPPROTO_ETHERNET (143). */
++#define ECM_IPPROTO_ETHERIP 97
++
+ /*
+  * Flow/Return direction types.
+  */
+diff --git a/examples/ecm_pcc_test.c b/examples/ecm_pcc_test.c
+index 0a10a9e..98d5619 100644
+--- a/examples/ecm_pcc_test.c
++++ b/examples/ecm_pcc_test.c
+@@ -28,7 +28,7 @@
+ #include <linux/debugfs.h>
+ #include <linux/string.h>
+ #include <linux/ctype.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <linux/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/cmn/ecm_bond_notifier.c b/frontends/cmn/ecm_bond_notifier.c
+index 36c2cd2..1f53fac 100644
+--- a/frontends/cmn/ecm_bond_notifier.c
++++ b/frontends/cmn/ecm_bond_notifier.c
+@@ -35,7 +35,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/cmn/ecm_ipv4.c b/frontends/cmn/ecm_ipv4.c
+index 5341cb9..4a28f9b 100644
+--- a/frontends/cmn/ecm_ipv4.c
++++ b/frontends/cmn/ecm_ipv4.c
+@@ -17,6 +17,7 @@
+  **************************************************************************
+  */
+ 
++#include "ecm_owrt_netdev.h"
+ #include <linux/version.h>
+ #include <linux/types.h>
+ #include <linux/ip.h>
+@@ -34,7 +35,7 @@
+ #include <net/tcp.h>
+ #include <net/addrconf.h>
+ #include <net/xfrm.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -1646,7 +1647,7 @@ static unsigned int ecm_ipv4_post_routing_hook(void *priv,
+ 	/*
+ 	 * Skip flow with out interface marked for don't offload.
+ 	 */
+-	if (out->priv_flags_ext & IFF_EXT_HW_NO_OFFLOAD) {
++	if (ecm_netdev_flags(out) & IFF_EXT_HW_NO_OFFLOAD) {
+ 		ecm_stats_v4_inc(ECM_STATS_V4_EXCEPTION_CMN, ECM_STATS_V4_EXCEPTION_ROUTE_OUT_IFF_NO_OFFLOAD);
+ 		return NF_ACCEPT;
+ 	}
+@@ -1715,7 +1716,7 @@ static unsigned int ecm_ipv4_post_routing_hook(void *priv,
+ 	/*
+ 	 * Skip flow with source interface marked for don't offload.
+ 	 */
+-	if (in->priv_flags_ext & IFF_EXT_HW_NO_OFFLOAD) {
++	if (ecm_netdev_flags(in) & IFF_EXT_HW_NO_OFFLOAD) {
+ 		dev_put(in);
+ 		ecm_stats_v4_inc(ECM_STATS_V4_EXCEPTION_CMN, ECM_STATS_V4_EXCEPTION_ROUTE_IN_IFF_NO_OFFLOAD);
+ 		return NF_ACCEPT;
+@@ -1860,7 +1861,7 @@ static unsigned int ecm_ipv4_bridge_post_routing_hook(void *priv,
+ 	/*
+ 	 * Skip flow with out interface marked for don't offload.
+ 	 */
+-	if (out->priv_flags_ext & IFF_EXT_HW_NO_OFFLOAD) {
++	if (ecm_netdev_flags(out) & IFF_EXT_HW_NO_OFFLOAD) {
+ 		ecm_stats_v4_inc(ECM_STATS_V4_EXCEPTION_CMN, ECM_STATS_V4_EXCEPTION_BRIDGE_OUT_IFF_NO_OFFLOAD);
+ 		return NF_ACCEPT;
+ 	}
+@@ -1956,7 +1957,7 @@ static unsigned int ecm_ipv4_bridge_post_routing_hook(void *priv,
+ 	/*
+ 	 * Skip flow with interface marked for don't offload.
+ 	 */
+-	if (in->priv_flags_ext & IFF_EXT_HW_NO_OFFLOAD) {
++	if (ecm_netdev_flags(in) & IFF_EXT_HW_NO_OFFLOAD) {
+ 		dev_put(bridge);
+ 		dev_put(in);
+ 		ecm_stats_v4_inc(ECM_STATS_V4_EXCEPTION_CMN, ECM_STATS_V4_EXCEPTION_BRIDGE_IN_IFF_NO_OFFLOAD);
+diff --git a/frontends/cmn/ecm_ipv6.c b/frontends/cmn/ecm_ipv6.c
+index 044b626..caa6e70 100644
+--- a/frontends/cmn/ecm_ipv6.c
++++ b/frontends/cmn/ecm_ipv6.c
+@@ -17,6 +17,7 @@
+  **************************************************************************
+  */
+ 
++#include "ecm_owrt_netdev.h"
+ #include <linux/version.h>
+ #include <linux/types.h>
+ #include <linux/ip.h>
+@@ -34,7 +35,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <net/xfrm.h>
+@@ -1610,7 +1611,7 @@ static unsigned int ecm_ipv6_post_routing_hook(void *priv,
+ 	/*
+ 	 * Skip flow with interface marked for don't offload.
+ 	 */
+-	if (out->priv_flags_ext & IFF_EXT_HW_NO_OFFLOAD) {
++	if (ecm_netdev_flags(out) & IFF_EXT_HW_NO_OFFLOAD) {
+ 		ecm_stats_v6_inc(ECM_STATS_V6_EXCEPTION_CMN, ECM_STATS_V6_EXCEPTION_ROUTE_OUT_IFF_NO_OFFLOAD);
+ 		return NF_ACCEPT;
+ 	}
+@@ -1679,7 +1680,7 @@ static unsigned int ecm_ipv6_post_routing_hook(void *priv,
+ 	/*
+ 	 * Skip flow with interface marked for don't offload.
+ 	 */
+-	if (in->priv_flags_ext & IFF_EXT_HW_NO_OFFLOAD) {
++	if (ecm_netdev_flags(in) & IFF_EXT_HW_NO_OFFLOAD) {
+ 		dev_put(in);
+ 		ecm_stats_v6_inc(ECM_STATS_V6_EXCEPTION_CMN, ECM_STATS_V6_EXCEPTION_ROUTE_IN_IFF_NO_OFFLOAD);
+ 		return NF_ACCEPT;
+@@ -1833,7 +1834,7 @@ static unsigned int ecm_ipv6_bridge_post_routing_hook(void *priv,
+ 	/*
+ 	 * Skip flow with interface marked for don't offload.
+ 	 */
+-	if (out->priv_flags_ext & IFF_EXT_HW_NO_OFFLOAD) {
++	if (ecm_netdev_flags(out) & IFF_EXT_HW_NO_OFFLOAD) {
+ 		ecm_stats_v6_inc(ECM_STATS_V6_EXCEPTION_CMN, ECM_STATS_V6_EXCEPTION_BRIDGE_OUT_IFF_NO_OFFLOAD);
+ 		return NF_ACCEPT;
+ 	}
+@@ -1929,7 +1930,7 @@ static unsigned int ecm_ipv6_bridge_post_routing_hook(void *priv,
+ 	/*
+ 	 * Skip flow with interface marked for don't offload.
+ 	 */
+-	if (in->priv_flags_ext & IFF_EXT_HW_NO_OFFLOAD) {
++	if (ecm_netdev_flags(in) & IFF_EXT_HW_NO_OFFLOAD) {
+ 		dev_put(bridge);
+ 		dev_put(in);
+ 		ecm_stats_v6_inc(ECM_STATS_V6_EXCEPTION_CMN, ECM_STATS_V6_EXCEPTION_BRIDGE_IN_IFF_NO_OFFLOAD);
+diff --git a/frontends/cmn/ecm_multicast_ipv4.c b/frontends/cmn/ecm_multicast_ipv4.c
+index 8bb8c6b..8134d47 100644
+--- a/frontends/cmn/ecm_multicast_ipv4.c
++++ b/frontends/cmn/ecm_multicast_ipv4.c
+@@ -34,7 +34,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/addrconf.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/cmn/ecm_multicast_ipv6.c b/frontends/cmn/ecm_multicast_ipv6.c
+index 852213f..13ebbc7 100644
+--- a/frontends/cmn/ecm_multicast_ipv6.c
++++ b/frontends/cmn/ecm_multicast_ipv6.c
+@@ -33,7 +33,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/cmn/ecm_non_ported_ipv4.c b/frontends/cmn/ecm_non_ported_ipv4.c
+index 82888ab..970c641 100644
+--- a/frontends/cmn/ecm_non_ported_ipv4.c
++++ b/frontends/cmn/ecm_non_ported_ipv4.c
+@@ -32,7 +32,7 @@
+ #include <net/ip.h>
+ #include <net/tcp.h>
+ #include <net/addrconf.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/cmn/ecm_non_ported_ipv6.c b/frontends/cmn/ecm_non_ported_ipv6.c
+index 38f731b..6968e5e 100644
+--- a/frontends/cmn/ecm_non_ported_ipv6.c
++++ b/frontends/cmn/ecm_non_ported_ipv6.c
+@@ -33,7 +33,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -122,7 +122,7 @@ static inline bool ecm_non_ported_ipv6_is_protocol_supported(int protocol)
+ #if defined(ECM_INTERFACE_GRE_TAP_ENABLE) || defined(ECM_INTERFACE_GRE_TUN_ENABLE)
+ 	case IPPROTO_GRE:
+ #endif
+-	case IPPROTO_ETHERIP:
++	case ECM_IPPROTO_ETHERIP:
+ 	case IPPROTO_RAW:
+ #ifdef ECM_INTERFACE_L2TPV3_ENABLE
+ 	case IPPROTO_L2TP:
+diff --git a/frontends/cmn/ecm_ported_ipv4.c b/frontends/cmn/ecm_ported_ipv4.c
+index 40abc32..57d898c 100644
+--- a/frontends/cmn/ecm_ported_ipv4.c
++++ b/frontends/cmn/ecm_ported_ipv4.c
+@@ -32,7 +32,7 @@
+ #include <net/ip.h>
+ #include <net/tcp.h>
+ #include <net/addrconf.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -1128,7 +1128,7 @@ done:
+ 		}
+ #endif
+ 
+-#if defined ECM_CLASSIFIER_DSCP_ENABLE || defined ECM_CLASSIFIER_EMESH_ENABLE || ECM_CLASSIFIER_WIFI_ENABLE
++#if defined ECM_CLASSIFIER_DSCP_ENABLE || defined ECM_CLASSIFIER_EMESH_ENABLE || defined(ECM_CLASSIFIER_WIFI_ENABLE)
+ #ifdef ECM_CLASSIFIER_DSCP_IGS
+ 		/*
+ 		 * Ingress QoS tag
+diff --git a/frontends/cmn/ecm_ported_ipv6.c b/frontends/cmn/ecm_ported_ipv6.c
+index 2e026b1..6f2150e 100644
+--- a/frontends/cmn/ecm_ported_ipv6.c
++++ b/frontends/cmn/ecm_ported_ipv6.c
+@@ -17,6 +17,7 @@
+  **************************************************************************
+  */
+ 
++#include "ecm_owrt_netdev.h"
+ #include <linux/version.h>
+ #include <linux/types.h>
+ #include <linux/ip.h>
+@@ -33,7 +34,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -284,7 +285,7 @@ unsigned int ecm_ported_ipv6_process(struct net_device *out_dev, struct net_devi
+ 		/*
+ 		 * Deny acceleration for L2TP-over-UDP tunnel
+ 		 */
+-		if ((in_dev->priv_flags_ext & IFF_EXT_PPP_L2TPV2) && ppp_is_xmit_locked(in_dev)) {
++		if ((ecm_netdev_flags(in_dev) & IFF_EXT_PPP_L2TPV2) && ppp_is_xmit_locked(in_dev)) {
+ 			DEBUG_TRACE("Skip packets for L2TP tunnel in skb %px\n", skb);
+ 			flags &= ~ECM_FRONT_END_ENGINE_FLAG_CAN_ACCEL;
+ 		}
+@@ -1132,7 +1133,7 @@ done:
+ 		}
+ #endif
+ 
+-#if defined ECM_CLASSIFIER_DSCP_ENABLE || defined ECM_CLASSIFIER_EMESH_ENABLE || ECM_CLASSIFIER_WIFI_ENABLE
++#if defined ECM_CLASSIFIER_DSCP_ENABLE || defined ECM_CLASSIFIER_EMESH_ENABLE || defined(ECM_CLASSIFIER_WIFI_ENABLE)
+ #ifdef ECM_CLASSIFIER_DSCP_IGS
+ 		/*
+ 		 * Ingress QoS tag
+diff --git a/frontends/ecm_front_end_common.c b/frontends/ecm_front_end_common.c
+index b42a870..08d7384 100644
+--- a/frontends/ecm_front_end_common.c
++++ b/frontends/ecm_front_end_common.c
+@@ -17,6 +17,8 @@
+  **************************************************************************
+  */
+ 
++#include "ecm_owrt_netdev.h"
++#include <linux/vmalloc.h>
+ #include <linux/version.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+@@ -28,8 +30,10 @@
+ #include <net/netfilter/nf_conntrack.h>
+ #ifdef ECM_CLASSIFIER_DSCP_ENABLE
+ #include <linux/netfilter/xt_dscp.h>
++#ifdef ECM_CLASSIFIER_DSCP_ENABLE
+ #include <net/netfilter/nf_conntrack_dscpremark_ext.h>
+ #endif
++#endif
+ #include <net/ip.h>
+ #include <net/ipv6.h>
+ #include <net/addrconf.h>
+@@ -512,8 +516,8 @@ bool ecm_front_end_l2tp_proto_is_accel_allowed(struct net_device *indev, struct
+ 	/*
+ 	 * L2TPv3 acceleration is allowed for l2tp-ethX interfaces
+ 	 */
+-	if ((indev->priv_flags_ext & IFF_EXT_ETH_L2TPV3)
+-		|| (outdev->priv_flags_ext & IFF_EXT_ETH_L2TPV3)) {
++	if ((ecm_netdev_flags(indev) & IFF_EXT_ETH_L2TPV3)
++		|| (ecm_netdev_flags(outdev) & IFF_EXT_ETH_L2TPV3)) {
+ 		return true;
+ 	}
+ #endif
+@@ -571,8 +575,8 @@ bool ecm_front_end_gre_proto_is_accel_allowed(struct net_device *indev,
+ 	/*
+ 	 * Case 3: GRE V4 or V6 TAP
+ 	 */
+-	if ((indev->priv_flags_ext & (IFF_EXT_GRE_V4_TAP | IFF_EXT_GRE_V6_TAP))
+-		|| (outdev->priv_flags_ext & (IFF_EXT_GRE_V4_TAP | IFF_EXT_GRE_V6_TAP))) {
++	if ((ecm_netdev_flags(indev) & (IFF_EXT_GRE_V4_TAP | IFF_EXT_GRE_V6_TAP))
++		|| (ecm_netdev_flags(outdev) & (IFF_EXT_GRE_V4_TAP | IFF_EXT_GRE_V6_TAP))) {
+ #ifdef ECM_INTERFACE_GRE_TAP_ENABLE
+ 		DEBUG_TRACE("%px: GRE IPv%d TAP flow - allow acceleration\n", skb, ip_version);
+ 		return true;
+@@ -853,7 +857,7 @@ uint64_t ecm_front_end_get_slow_packet_count(struct ecm_front_end_connection_ins
+  * ecm_front_end_ppe_fse_enable_limit_handler()
+  *	Sysctl to enable/disable FSE programming through PPE.
+  */
+-int ecm_front_end_ppe_fse_enable_handler(struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
++int ecm_front_end_ppe_fse_enable_handler(const struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+ 
+@@ -888,7 +892,7 @@ int ecm_front_end_ppe_fse_enable_handler(struct ctl_table *ctl, int write, void
+  * ecm_front_end_db_conn_limit_handler()
+  *	Database connection limit sysctl node handler.
+  */
+-int ecm_front_end_db_conn_limit_handler(struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
++int ecm_front_end_db_conn_limit_handler(const struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+ 	int current_value;
+@@ -1108,7 +1112,7 @@ static int ecm_front_end_denied_ports_handler(int write, void __user *buffer, si
+  * ecm_front_end_udp_denied_ports_handler()
+  *	Proc handler function for UDP denied ports read/write operation.
+  */
+-static int ecm_front_end_udp_denied_ports_handler(struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
++static int ecm_front_end_udp_denied_ports_handler(const struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	/*
+ 	 * Usage:
+@@ -1128,7 +1132,7 @@ static int ecm_front_end_udp_denied_ports_handler(struct ctl_table *ctl, int wri
+  * ecm_front_end_tcp_denied_ports_handler()
+  *	Proc handler function for TCP denied ports read/write operation.
+  */
+-static int ecm_front_end_tcp_denied_ports_handler(struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
++static int ecm_front_end_tcp_denied_ports_handler(const struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	/*
+ 	 * Usage:
+@@ -1175,7 +1179,6 @@ static struct ctl_table ecm_front_end_sysctl_tbl[] = {
+ 		.mode		= 0644,
+ 		.proc_handler	= &ecm_front_end_tcp_denied_ports_handler,
+ 	},
+-	{}
+ };
+ 
+ /*
+diff --git a/frontends/include/ecm_owrt_netdev.h b/frontends/include/ecm_owrt_netdev.h
+new file mode 100644
+index 0000000..2fe9bf4
+--- /dev/null
++++ b/frontends/include/ecm_owrt_netdev.h
+@@ -0,0 +1,47 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef ECM_OWRT_NETDEV_H
++#define ECM_OWRT_NETDEV_H
++#include <linux/netdevice.h>
++#include <linux/if_arp.h>
++#include <linux/if_vlan.h>
++#include <linux/if_bridge.h>
++#include <net/rtnetlink.h>
++
++/* Linux 6.12 has no QSDK priv_flags_ext. Use local masks for ECM only. */
++#define IFF_EXT_ETH_L2TPV3 BIT(0)
++#define IFF_EXT_GRE_V4_TAP BIT(1)
++#define IFF_EXT_GRE_V6_TAP BIT(2)
++#define IFF_EXT_HW_NO_OFFLOAD BIT(3)
++#define IFF_EXT_PPP_L2TPV2 BIT(4)
++#define IFF_EXT_PPP_L2TPV3 BIT(5)
++#define IFF_EXT_PPP_PPTP BIT(6)
++#define IFF_EXT_TUN_TAP BIT(7)
++
++static inline unsigned int ecm_netdev_flags(const struct net_device *dev)
++{
++	const char *kind;
++
++	if (!dev)
++		return IFF_EXT_HW_NO_OFFLOAD;
++	/* Leave all PPP variants in Linux when no vendor channel API is available. */
++	if (dev->type == ARPHRD_PPP)
++		return IFF_EXT_PPP_L2TPV2 | IFF_EXT_PPP_L2TPV3 |
++		       IFF_EXT_PPP_PPTP | IFF_EXT_HW_NO_OFFLOAD;
++	if (dev->type != ARPHRD_ETHER)
++		return IFF_EXT_HW_NO_OFFLOAD;
++	kind = dev->rtnl_link_ops ? dev->rtnl_link_ops->kind : NULL;
++	if (kind) {
++		if (!strcmp(kind, "gretap"))
++			return IFF_EXT_GRE_V4_TAP | IFF_EXT_HW_NO_OFFLOAD;
++		if (!strcmp(kind, "ip6gretap"))
++			return IFF_EXT_GRE_V6_TAP | IFF_EXT_HW_NO_OFFLOAD;
++		if (!strcmp(kind, "l2tpeth"))
++			return IFF_EXT_ETH_L2TPV3 | IFF_EXT_HW_NO_OFFLOAD;
++		if (!strcmp(kind, "tun"))
++			return IFF_EXT_TUN_TAP | IFF_EXT_HW_NO_OFFLOAD;
++		if (!netif_is_bridge_master(dev) && !is_vlan_dev(dev))
++			return IFF_EXT_HW_NO_OFFLOAD;
++	}
++	return 0;
++}
++#endif
+diff --git a/frontends/nss/ecm_nss_common.h b/frontends/nss/ecm_nss_common.h
+index fe5199d..f461496 100644
+--- a/frontends/nss/ecm_nss_common.h
++++ b/frontends/nss/ecm_nss_common.h
+@@ -17,6 +17,7 @@
+  */
+ 
+ #ifdef ECM_INTERFACE_MAP_T_ENABLE
++#include "ecm_owrt_netdev.h"
+ #include <nat46-core.h>
+ #endif
+ 
+@@ -163,7 +164,7 @@ static inline int32_t ecm_nss_common_get_interface_type(struct ecm_front_end_con
+ 		/*
+ 		 * If device is not GRETAP then return NONE.
+ 		 */
+-		if (!(dev->priv_flags_ext & (IFF_EXT_GRE_V4_TAP | IFF_EXT_GRE_V6_TAP))) {
++		if (!(ecm_netdev_flags(dev) & (IFF_EXT_GRE_V4_TAP | IFF_EXT_GRE_V6_TAP))) {
+ 			break;
+ 		}
+ #if __has_attribute(__fallthrough__)
+@@ -196,7 +197,7 @@ static inline int32_t ecm_nss_common_get_interface_type(struct ecm_front_end_con
+ 		break;
+ 	case ARPHRD_PPP:
+ #ifdef ECM_INTERFACE_PPTP_ENABLE
+-		if (dev->priv_flags_ext & IFF_EXT_PPP_PPTP) {
++		if (ecm_netdev_flags(dev) & IFF_EXT_PPP_PPTP) {
+ 			if (feci->protocol == IPPROTO_GRE) {
+ 				return NSS_DYNAMIC_INTERFACE_TYPE_PPTP_OUTER;
+ 			}
+diff --git a/frontends/nss/ecm_nss_ipv4.c b/frontends/nss/ecm_nss_ipv4.c
+index 342c44e..9c4e905 100644
+--- a/frontends/nss/ecm_nss_ipv4.c
++++ b/frontends/nss/ecm_nss_ipv4.c
+@@ -32,7 +32,7 @@
+ #include <net/ip.h>
+ #include <net/tcp.h>
+ #include <net/addrconf.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/nss/ecm_nss_ipv6.c b/frontends/nss/ecm_nss_ipv6.c
+index 6499686..ebbdab7 100644
+--- a/frontends/nss/ecm_nss_ipv6.c
++++ b/frontends/nss/ecm_nss_ipv6.c
+@@ -33,7 +33,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/nss/ecm_nss_multicast_ipv4.c b/frontends/nss/ecm_nss_multicast_ipv4.c
+index 02856f7..e106036 100644
+--- a/frontends/nss/ecm_nss_multicast_ipv4.c
++++ b/frontends/nss/ecm_nss_multicast_ipv4.c
+@@ -34,7 +34,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/addrconf.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/nss/ecm_nss_multicast_ipv6.c b/frontends/nss/ecm_nss_multicast_ipv6.c
+index 9c27481..96917ef 100644
+--- a/frontends/nss/ecm_nss_multicast_ipv6.c
++++ b/frontends/nss/ecm_nss_multicast_ipv6.c
+@@ -33,7 +33,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/nss/ecm_nss_non_ported_ipv4.c b/frontends/nss/ecm_nss_non_ported_ipv4.c
+index ea0ab18..2210549 100644
+--- a/frontends/nss/ecm_nss_non_ported_ipv4.c
++++ b/frontends/nss/ecm_nss_non_ported_ipv4.c
+@@ -17,6 +17,7 @@
+  **************************************************************************
+  */
+ 
++#include "ecm_owrt_netdev.h"
+ #include <linux/version.h>
+ #include <linux/types.h>
+ #include <linux/ip.h>
+@@ -32,7 +33,7 @@
+ #include <net/ip.h>
+ #include <net/tcp.h>
+ #include <net/addrconf.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -673,7 +674,7 @@ static void ecm_nss_non_ported_ipv4_connection_accelerate(struct ecm_front_end_c
+ #ifdef ECM_INTERFACE_GRE_TAP_ENABLE
+ 			dev = dev_get_by_index(&init_net, ecm_db_iface_interface_identifier_get(ii));
+ 			if (dev) {
+-				if (dev->priv_flags_ext & IFF_EXT_GRE_V4_TAP) {
++				if (ecm_netdev_flags(dev) & IFF_EXT_GRE_V4_TAP) {
+ 					/*
+ 					 * Clear QOS_VALID to prevent outer rule from overwriting
+ 					 * inner flow's QoS classification.
+diff --git a/frontends/nss/ecm_nss_non_ported_ipv6.c b/frontends/nss/ecm_nss_non_ported_ipv6.c
+index 1c9f7af..ff9dfa9 100644
+--- a/frontends/nss/ecm_nss_non_ported_ipv6.c
++++ b/frontends/nss/ecm_nss_non_ported_ipv6.c
+@@ -17,6 +17,7 @@
+  **************************************************************************
+  */
+ 
++#include "ecm_owrt_netdev.h"
+ #include <linux/version.h>
+ #include <linux/types.h>
+ #include <linux/ip.h>
+@@ -33,7 +34,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -581,7 +582,7 @@ static void ecm_nss_non_ported_ipv6_connection_accelerate(struct ecm_front_end_c
+ #ifdef ECM_INTERFACE_GRE_TAP_ENABLE
+ 			dev = dev_get_by_index(&init_net, ecm_db_iface_interface_identifier_get(ii));
+ 			if (dev) {
+-				if (dev->priv_flags_ext & IFF_EXT_GRE_V6_TAP) {
++				if (ecm_netdev_flags(dev) & IFF_EXT_GRE_V6_TAP) {
+ 					/*
+ 					 * Clear QOS_VALID to prevent outer rule from overwriting
+ 					 * inner flow's QoS classification.
+diff --git a/frontends/nss/ecm_nss_ported_ipv4.c b/frontends/nss/ecm_nss_ported_ipv4.c
+index 36cc6a0..ed75e94 100644
+--- a/frontends/nss/ecm_nss_ported_ipv4.c
++++ b/frontends/nss/ecm_nss_ported_ipv4.c
+@@ -32,7 +32,7 @@
+ #include <net/ip.h>
+ #include <net/tcp.h>
+ #include <net/addrconf.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/nss/ecm_nss_ported_ipv6.c b/frontends/nss/ecm_nss_ported_ipv6.c
+index cd1f05f..fcb4c03 100644
+--- a/frontends/nss/ecm_nss_ported_ipv6.c
++++ b/frontends/nss/ecm_nss_ported_ipv6.c
+@@ -33,7 +33,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/ppe/ecm_ppe_ipv4.c b/frontends/ppe/ecm_ppe_ipv4.c
+index cea402a..27f54b1 100644
+--- a/frontends/ppe/ecm_ppe_ipv4.c
++++ b/frontends/ppe/ecm_ppe_ipv4.c
+@@ -31,7 +31,7 @@
+ #include <net/ip.h>
+ #include <net/tcp.h>
+ #include <net/addrconf.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -512,7 +512,7 @@ sync_conntrack:
+ #else
+ 				timeouts = nf_ct_timeout_lookup(ct);
+ 				if (!timeouts) {
+-					timeouts = udp_get_timeouts(nf_ct_net(ct));
++					timeouts = nf_udp_pernet(nf_ct_net(ct))->timeouts;
+ 				}
+ 
+ 				spin_lock_bh(&ct->lock);
+diff --git a/frontends/ppe/ecm_ppe_ipv6.c b/frontends/ppe/ecm_ppe_ipv6.c
+index 714eae1..6288190 100644
+--- a/frontends/ppe/ecm_ppe_ipv6.c
++++ b/frontends/ppe/ecm_ppe_ipv6.c
+@@ -32,7 +32,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -509,7 +509,7 @@ sync_conntrack:
+ #else
+ 				timeouts = nf_ct_timeout_lookup(ct);
+ 				if (!timeouts) {
+-					timeouts = udp_get_timeouts(nf_ct_net(ct));
++					timeouts = nf_udp_pernet(nf_ct_net(ct))->timeouts;
+ 				}
+ 
+ 				spin_lock_bh(&ct->lock);
+diff --git a/frontends/ppe/ecm_ppe_non_ported_ipv4.c b/frontends/ppe/ecm_ppe_non_ported_ipv4.c
+index 9747b8e..b63f4f4 100644
+--- a/frontends/ppe/ecm_ppe_non_ported_ipv4.c
++++ b/frontends/ppe/ecm_ppe_non_ported_ipv4.c
+@@ -16,6 +16,7 @@
+  **************************************************************************
+  */
+ 
++#include "ecm_owrt_netdev.h"
+ #include <linux/version.h>
+ #include <linux/types.h>
+ #include <linux/ip.h>
+@@ -31,7 +32,7 @@
+ #include <net/ip.h>
+ #include <net/tcp.h>
+ #include <net/addrconf.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -429,7 +430,7 @@ static void ecm_ppe_non_ported_ipv4_connection_accelerate(struct ecm_front_end_c
+ #ifdef ECM_INTERFACE_GRE_TAP_ENABLE
+ 			dev = dev_get_by_index(&init_net, ecm_db_iface_interface_identifier_get(ii));
+ 			if (dev) {
+-				if (dev->priv_flags_ext & IFF_EXT_GRE_V4_TAP) {
++				if (ecm_netdev_flags(dev) & IFF_EXT_GRE_V4_TAP) {
+ 					ecm_db_connection_address_get(feci->ci, ECM_DB_OBJ_DIR_FROM, saddr);
+ 					ecm_db_connection_address_get(feci->ci, ECM_DB_OBJ_DIR_TO, daddr);
+ 					if (!ecm_interface_tunnel_mtu_update(saddr, daddr, ECM_DB_IFACE_TYPE_GRE_TAP, &(pd4rc->conn_rule.flow_mtu))) {
+diff --git a/frontends/ppe/ecm_ppe_non_ported_ipv6.c b/frontends/ppe/ecm_ppe_non_ported_ipv6.c
+index 4891cfb..6368d78 100644
+--- a/frontends/ppe/ecm_ppe_non_ported_ipv6.c
++++ b/frontends/ppe/ecm_ppe_non_ported_ipv6.c
+@@ -16,6 +16,7 @@
+  **************************************************************************
+  */
+ 
++#include "ecm_owrt_netdev.h"
+ #include <linux/version.h>
+ #include <linux/types.h>
+ #include <linux/ip.h>
+@@ -32,7 +33,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -408,7 +409,7 @@ static void ecm_ppe_non_ported_ipv6_connection_accelerate(struct ecm_front_end_c
+ #ifdef ECM_INTERFACE_GRE_TAP_ENABLE
+ 			dev = dev_get_by_index(&init_net, ecm_db_iface_interface_identifier_get(ii));
+ 			if (dev) {
+-				if (dev->priv_flags_ext & IFF_EXT_GRE_V6_TAP) {
++				if (ecm_netdev_flags(dev) & IFF_EXT_GRE_V6_TAP) {
+ 					ecm_db_connection_address_get(feci->ci, ECM_DB_OBJ_DIR_FROM, saddr);
+ 					ecm_db_connection_address_get(feci->ci, ECM_DB_OBJ_DIR_TO, daddr);
+ 					if (!ecm_interface_tunnel_mtu_update(saddr, daddr, ECM_DB_IFACE_TYPE_GRE_TAP, (uint32_t *)&(pd6rc->conn_rule.flow_mtu))) {
+diff --git a/frontends/ppe/ecm_ppe_ported_ipv4.c b/frontends/ppe/ecm_ppe_ported_ipv4.c
+index ca61e3d..d961eb2 100644
+--- a/frontends/ppe/ecm_ppe_ported_ipv4.c
++++ b/frontends/ppe/ecm_ppe_ported_ipv4.c
+@@ -31,7 +31,7 @@
+ #include <net/ip.h>
+ #include <net/tcp.h>
+ #include <net/addrconf.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/ppe/ecm_ppe_ported_ipv6.c b/frontends/ppe/ecm_ppe_ported_ipv6.c
+index 206349f..da9d70f 100644
+--- a/frontends/ppe/ecm_ppe_ported_ipv6.c
++++ b/frontends/ppe/ecm_ppe_ported_ipv6.c
+@@ -32,7 +32,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/sfe/ecm_sfe_common.c b/frontends/sfe/ecm_sfe_common.c
+index dd64f69..bcb444a 100644
+--- a/frontends/sfe/ecm_sfe_common.c
++++ b/frontends/sfe/ecm_sfe_common.c
+@@ -308,7 +308,7 @@ void ecm_sfe_common_fast_xmit_set(uint32_t *rule_flags, uint32_t *valid_flags, s
+  * ecm_sfe_fast_xmit_enable_handler()
+  *	Fast transmit sysctl node handler.
+  */
+-int ecm_sfe_fast_xmit_enable_handler(struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
++int ecm_sfe_fast_xmit_enable_handler(const struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+ 
+@@ -332,7 +332,7 @@ int ecm_sfe_fast_xmit_enable_handler(struct ctl_table *ctl, int write, void __us
+  * ecm_sfe_fse_enable_handler()
+  *	Sysctl to enable/disable FSE programming through ECM SFE frontend.
+  */
+-int ecm_sfe_fse_enable_handler(struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
++int ecm_sfe_fse_enable_handler(const struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+ 	int current_val;
+@@ -363,7 +363,7 @@ int ecm_sfe_fse_enable_handler(struct ctl_table *ctl, int write, void __user *bu
+  * ecm_sfe_mht_enable_handler()
+  *	Sysctl to enable/disable MHT feature through ECM SFE frontend.
+  */
+-int ecm_sfe_mht_enable_handler(struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
++int ecm_sfe_mht_enable_handler(const struct ctl_table *ctl, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
+ {
+ 	int ret;
+ 	int current_val;
+@@ -467,7 +467,6 @@ static struct ctl_table ecm_sfe_sysctl_tbl[] = {
+ 		.proc_handler   = &ecm_sfe_mht_enable_handler,
+ 	},
+ #endif
+-	{}
+ };
+ 
+ /*
+diff --git a/frontends/sfe/ecm_sfe_ipv4.c b/frontends/sfe/ecm_sfe_ipv4.c
+index e3e2c43..571a73f 100644
+--- a/frontends/sfe/ecm_sfe_ipv4.c
++++ b/frontends/sfe/ecm_sfe_ipv4.c
+@@ -30,7 +30,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -574,7 +574,7 @@ sync_conntrack:
+ #else
+ 				timeouts = nf_ct_timeout_lookup(ct);
+ 				if (!timeouts) {
+-					timeouts = udp_get_timeouts(nf_ct_net(ct));
++					timeouts = nf_udp_pernet(nf_ct_net(ct))->timeouts;
+ 				}
+ 
+ 				spin_lock_bh(&ct->lock);
+diff --git a/frontends/sfe/ecm_sfe_ipv6.c b/frontends/sfe/ecm_sfe_ipv6.c
+index 50628cb..2172e0c 100644
+--- a/frontends/sfe/ecm_sfe_ipv6.c
++++ b/frontends/sfe/ecm_sfe_ipv6.c
+@@ -33,7 +33,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -567,7 +567,7 @@ sync_conntrack:
+ #else
+ 				timeouts = nf_ct_timeout_lookup(ct);
+ 				if (!timeouts) {
+-					timeouts = udp_get_timeouts(nf_ct_net(ct));
++					timeouts = nf_udp_pernet(nf_ct_net(ct))->timeouts;
+ 				}
+ 
+ 				spin_lock_bh(&ct->lock);
+diff --git a/frontends/sfe/ecm_sfe_multicast_ipv4.c b/frontends/sfe/ecm_sfe_multicast_ipv4.c
+index 8f18f32..208b611 100644
+--- a/frontends/sfe/ecm_sfe_multicast_ipv4.c
++++ b/frontends/sfe/ecm_sfe_multicast_ipv4.c
+@@ -34,7 +34,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/addrconf.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/sfe/ecm_sfe_multicast_ipv6.c b/frontends/sfe/ecm_sfe_multicast_ipv6.c
+index 75e0355..7976e51 100644
+--- a/frontends/sfe/ecm_sfe_multicast_ipv6.c
++++ b/frontends/sfe/ecm_sfe_multicast_ipv6.c
+@@ -33,7 +33,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+diff --git a/frontends/sfe/ecm_sfe_non_ported_ipv4.c b/frontends/sfe/ecm_sfe_non_ported_ipv4.c
+index 071fdf1..155732d 100644
+--- a/frontends/sfe/ecm_sfe_non_ported_ipv4.c
++++ b/frontends/sfe/ecm_sfe_non_ported_ipv4.c
+@@ -17,6 +17,7 @@
+  **************************************************************************
+  */
+ 
++#include "ecm_owrt_netdev.h"
+ #include <linux/version.h>
+ #include <linux/types.h>
+ #include <linux/ip.h>
+@@ -32,7 +33,7 @@
+ #include <net/ip.h>
+ #include <net/tcp.h>
+ #include <net/addrconf.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -634,11 +635,11 @@ static void ecm_sfe_non_ported_ipv4_connection_accelerate(struct ecm_front_end_c
+ #if defined(ECM_INTERFACE_GRE_TAP_ENABLE) || defined(ECM_INTERFACE_L2TPV3_ENABLE)
+ 			dev = dev_get_by_index(&init_net, ecm_db_iface_interface_identifier_get(ii));
+ 			if (dev) {
+-				if ((dev->priv_flags_ext & IFF_EXT_GRE_V4_TAP) || (dev->priv_flags_ext & IFF_EXT_ETH_L2TPV3)) {
++				if ((ecm_netdev_flags(dev) & IFF_EXT_GRE_V4_TAP) || (ecm_netdev_flags(dev) & IFF_EXT_ETH_L2TPV3)) {
+ 					int db_iface_type;
+ 					ecm_db_connection_address_get(feci->ci, ECM_DB_OBJ_DIR_FROM, saddr);
+ 					ecm_db_connection_address_get(feci->ci, ECM_DB_OBJ_DIR_TO, daddr);
+-					db_iface_type = (dev->priv_flags_ext & IFF_EXT_GRE_V4_TAP) ? ECM_DB_IFACE_TYPE_GRE_TAP : ECM_DB_IFACE_TYPE_L2TPV3;
++					db_iface_type = (ecm_netdev_flags(dev) & IFF_EXT_GRE_V4_TAP) ? ECM_DB_IFACE_TYPE_GRE_TAP : ECM_DB_IFACE_TYPE_L2TPV3;
+ 					if (!ecm_interface_tunnel_mtu_update(saddr, daddr, db_iface_type, &(nircm->conn_rule.flow_mtu))) {
+ 						rule_invalid = true;
+ 						DEBUG_WARN("%px: Unable to get mtu value for the %s interface\n", feci, dev->name);
+diff --git a/frontends/sfe/ecm_sfe_non_ported_ipv6.c b/frontends/sfe/ecm_sfe_non_ported_ipv6.c
+index 6c66a8e..1f0974e 100644
+--- a/frontends/sfe/ecm_sfe_non_ported_ipv6.c
++++ b/frontends/sfe/ecm_sfe_non_ported_ipv6.c
+@@ -17,6 +17,7 @@
+  **************************************************************************
+  */
+ 
++#include "ecm_owrt_netdev.h"
+ #include <linux/version.h>
+ #include <linux/types.h>
+ #include <linux/ip.h>
+@@ -33,7 +34,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -553,11 +554,11 @@ static void ecm_sfe_non_ported_ipv6_connection_accelerate(struct ecm_front_end_c
+ #if defined(ECM_INTERFACE_GRE_TAP_ENABLE) || defined(ECM_INTERFACE_L2TPV3_ENABLE)
+ 			dev = dev_get_by_index(&init_net, ecm_db_iface_interface_identifier_get(ii));
+ 			if (dev) {
+-				if ((dev->priv_flags_ext & IFF_EXT_GRE_V4_TAP) || (dev->priv_flags_ext & IFF_EXT_ETH_L2TPV3)) {
++				if ((ecm_netdev_flags(dev) & IFF_EXT_GRE_V4_TAP) || (ecm_netdev_flags(dev) & IFF_EXT_ETH_L2TPV3)) {
+ 					int db_iface_type;
+ 					ecm_db_connection_address_get(feci->ci, ECM_DB_OBJ_DIR_FROM, saddr);
+ 					ecm_db_connection_address_get(feci->ci, ECM_DB_OBJ_DIR_TO, daddr);
+-					db_iface_type = (dev->priv_flags_ext & IFF_EXT_GRE_V4_TAP) ? ECM_DB_IFACE_TYPE_GRE_TAP : ECM_DB_IFACE_TYPE_L2TPV3;
++					db_iface_type = (ecm_netdev_flags(dev) & IFF_EXT_GRE_V4_TAP) ? ECM_DB_IFACE_TYPE_GRE_TAP : ECM_DB_IFACE_TYPE_L2TPV3;
+ 					if (!ecm_interface_tunnel_mtu_update(saddr, daddr, db_iface_type, &(nircm->conn_rule.flow_mtu))) {
+ 						rule_invalid = true;
+ 						DEBUG_WARN("%px: Unable to get mtu value for the %s interface\n", feci, dev->name);
+diff --git a/frontends/sfe/ecm_sfe_ported_ipv4.c b/frontends/sfe/ecm_sfe_ported_ipv4.c
+index d55db5e..2bb812c 100644
+--- a/frontends/sfe/ecm_sfe_ported_ipv4.c
++++ b/frontends/sfe/ecm_sfe_ported_ipv4.c
+@@ -31,7 +31,7 @@
+ #include <net/route.h>
+ #include <net/ip.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -1216,7 +1216,7 @@ static void ecm_sfe_ported_ipv4_connection_accelerate(struct ecm_front_end_conne
+ 	}
+ #endif
+ 
+-#if defined ECM_CLASSIFIER_DSCP_ENABLE || defined ECM_CLASSIFIER_EMESH_ENABLE || ECM_CLASSIFIER_WIFI_ENABLE
++#if defined ECM_CLASSIFIER_DSCP_ENABLE || defined ECM_CLASSIFIER_EMESH_ENABLE || defined(ECM_CLASSIFIER_WIFI_ENABLE)
+ 	/*
+ 	 * DSCP information?
+ 	 */
+diff --git a/frontends/sfe/ecm_sfe_ported_ipv6.c b/frontends/sfe/ecm_sfe_ported_ipv6.c
+index 63ad369..790a799 100644
+--- a/frontends/sfe/ecm_sfe_ported_ipv6.c
++++ b/frontends/sfe/ecm_sfe_ported_ipv6.c
+@@ -33,7 +33,7 @@
+ #include <net/addrconf.h>
+ #include <net/ipv6.h>
+ #include <net/tcp.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <asm/uaccess.h>	/* for put_user */
+ #include <net/ipv6.h>
+ #include <linux/inet.h>
+@@ -1267,7 +1267,7 @@ static void ecm_sfe_ported_ipv6_connection_accelerate(struct ecm_front_end_conne
+ 	}
+ #endif
+ 
+-#if defined ECM_CLASSIFIER_DSCP_ENABLE || defined ECM_CLASSIFIER_EMESH_ENABLE || ECM_CLASSIFIER_WIFI_ENABLE
++#if defined ECM_CLASSIFIER_DSCP_ENABLE || defined ECM_CLASSIFIER_EMESH_ENABLE || defined(ECM_CLASSIFIER_WIFI_ENABLE)
+ 	/*
+ 	 * DSCP information?
+ 	 */
