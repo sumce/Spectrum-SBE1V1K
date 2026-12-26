@@ -19,13 +19,14 @@ import subprocess
 import sys
 import time
 import uuid
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from struct import pack, unpack_from
 
 FIRST = "rtq7300t_boot_auto_upgrade_fw.img"
 SECOND = "initramfs.itb"
 R3_SIZE = 16268380
 R3_SHA = "a1939fa1b024a89862be98fa5f69f9453714879141553aba2bec69f19ed49884"
+RECOVERY = "172.16.252.252"
 PC = "192.168.8.2"
 LAN = "192.168.8.1"
 # (prefix, one short lease, SHA-256 of the mkimage-built reference launcher)
@@ -153,17 +154,85 @@ def dhcp_response(data, server, locked_mac):
     buf = bytearray(236)
     buf[:4] = b"\x02\x01\x06\x00"
     buf[4:8] = data[4:8]
-    buf[10:12] = b"\x80\x00"
+    buf[10] = data[10] & 0x80
     buf[16:20] = lease
     buf[20:24] = local
-    buf[28:34] = mac
-    buf[108:108 + len(FIRST)] = FIRST.encode()
+    # Match the short BOOTP reply used for this board's stock recovery.
+    # The bootloader selects the filename. No file field or options 66/67.
+    buf[28:44] = data[28:44]
     buf.extend(COOKIE)
-    for code, val in [(53, bytes([reply])), (54, local), (51, pack("!I", 300)),
-                      (1, mask), (43, b"askey"), (66, server.encode()), (67, FIRST.encode())]:
+    for code, val in [(53, bytes([reply])), (1, mask), (54, local),
+                      (51, pack("!I", 300)), (43, b"askey")]:
         buf.extend(bytes([code, len(val)]) + val)
     buf.append(255)
-    return mac, ("OFFER" if reply == 2 else "ACK"), bytes(buf).ljust(300, b"\0")
+    return mac, ("OFFER" if reply == 2 else "ACK"), bytes(buf)
+
+
+def windows_ps(script, timeout=22):
+    ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    return subprocess.run([str(ps), "-NoProfile", "-NonInteractive", "-Command", script],
+                          capture_output=True, timeout=timeout)
+
+
+@contextmanager
+def recovery_ip(idx):
+    """Only on request: a secondary, nonpersistent address on the static LAN NIC."""
+    if not ct.windll.shell32.IsUserAnAdmin():
+        raise ValueError("--recovery 需要以管理员身份启动 PowerShell。")
+    add = r"""
+$ErrorActionPreference = 'Stop'
+$i = INDEX_N
+$old = Get-NetIPInterface -InterfaceIndex $i -AddressFamily IPv4 -PolicyStore ActiveStore
+if ($old.Dhcp -ne 'Disabled') { exit 31 }
+$static = @(Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $i -PolicyStore ActiveStore |
+    Where-Object { $_.IPAddress -eq '192.168.8.2' -and $_.PrefixOrigin -eq 'Manual' -and $_.PrefixLength -eq 24 })
+if ($static.Count -ne 1) { exit 31 }
+$all = @(Get-NetIPAddress -AddressFamily IPv4 -PolicyStore ActiveStore |
+    Where-Object { $_.IPAddress -eq '172.16.252.252' })
+if ($all.Count) {
+    if ($all.Count -eq 1 -and $all[0].InterfaceIndex -eq $i -and $all[0].PrefixLength -eq 16 -and $all[0].AddressState -eq 'Preferred') { exit 32 }
+    exit 33
+}
+$routes = @(Get-NetRoute -AddressFamily IPv4 -PolicyStore ActiveStore |
+    Where-Object { $_.DestinationPrefix -eq '172.16.0.0/16' -and $_.InterfaceIndex -ne $i })
+if ($routes.Count -gt 0) { exit 34 }
+$new = New-NetIPAddress -InterfaceIndex $i -AddressFamily IPv4 -IPAddress '172.16.252.252' -PrefixLength 16 -PolicyStore ActiveStore -SkipAsSource $true -ValidLifetime (New-TimeSpan -Minutes 15) -PreferredLifetime (New-TimeSpan -Minutes 14)
+for ($k=0; $k -lt 25; $k++) {
+    Start-Sleep -Milliseconds 300
+    $state = (Get-NetIPAddress -PolicyStore ActiveStore -InterfaceIndex $i -IPAddress '172.16.252.252').AddressState
+    if ($state -eq 'Preferred') { exit 0 }
+    if ($state -eq 'Duplicate') { break }
+}
+Remove-NetIPAddress -InterfaceIndex $i -IPAddress '172.16.252.252' -PolicyStore ActiveStore -Confirm:$false
+exit 35
+""".replace("INDEX_N", str(idx))
+    result = windows_ps(add)
+    created = result.returncode == 0
+    if not created and result.returncode != 32:
+        detail = {31: "要求网卡已手动设置为 192.168.8.2/24，且网线处于连接状态。",
+                  33: "引导地址已占用，请先检查其他网卡。",
+                  34: "其他网卡已有 172.16.0.0/16 路由，请检查是否与 VPN 冲突。",
+                  35: "引导地址没有就绪。先让网口亮起，再启动本工具。"}.get(result.returncode)
+        raise ValueError(detail or f"无法临时添加地址，PowerShell 返回 {result.returncode}。可不加 --recovery 直接使用原网段。")
+    try:
+        log(f"网卡 #{idx} 已有引导地址 {RECOVERY}/16，保留 {PC}/24。")
+        yield
+    finally:
+        if created:
+            remove = r"""
+$ErrorActionPreference = 'Stop'
+$a = @(Get-NetIPAddress -PolicyStore ActiveStore -AddressFamily IPv4 -InterfaceIndex INDEX_N |
+    Where-Object { $_.IPAddress -eq '172.16.252.252' -and $_.PrefixLength -eq 16 -and $_.SkipAsSource })
+if ($a.Count -eq 1) {
+    Remove-NetIPAddress -InterfaceIndex INDEX_N -IPAddress '172.16.252.252' -PolicyStore ActiveStore -Confirm:$false
+}
+""".replace("INDEX_N", str(idx))
+            try:
+                if windows_ps(remove).returncode:
+                    raise OSError("remove")
+                log("临时引导地址已清理。")
+            except (OSError, subprocess.SubprocessError):
+                log("未能确认清理。该临时地址有效期 15 分钟，重启电脑也会失效。")
 
 
 def wired_index(server):
@@ -186,9 +255,7 @@ if (-not $nic.HardwareInterface -or
     ($nic.InterfaceType -ne 6 -and $nic.ifType -ne 6)) { exit 13 }
 Write-Output $i
 """.replace("SERVER_IP", server).replace("PREFIX_LEN", str(prefix))
-    ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-    result = subprocess.run([str(ps), "-NoProfile", "-NonInteractive", "-Command", script],
-                            capture_output=True, timeout=25)
+    result = windows_ps(script)
     if result.returncode == 11:
         raise ValueError(f"没有找到唯一的 {server}/{prefix}。请将有线网卡设为该静态地址，"
                          "先让路由器正常通电，等网口亮起再启动脚本。")
@@ -223,6 +290,7 @@ class WiredDHCP:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         self.ws = ws = ct.WinDLL("ws2_32.dll")
         handle, ptr, dword = ct.c_size_t, ct.c_void_p, ct.c_uint32
+        self.acks = 0
         self.fd = handle(sock.fileno())
         ws.WSAIoctl.argtypes = (handle, dword, ptr, dword, ptr, dword, ptr, ptr, ptr)
         # SIO_GET_EXTENSION_FUNCTION_POINTER, WSAID_WSARECVMSG
@@ -267,7 +335,15 @@ class WiredDHCP:
             pos += (length + align - 1) & -align
         if index != self.idx:
             return
-        response = dhcp_response(data.raw[:size.value], self.server, self.mac)
+        payload_in = data.raw[:size.value]
+        opts = dhcp_options(payload_in)
+        xid = payload_in[4:8].hex()
+        if opts.get(53) in (bytes([1]), bytes([3])):
+            action = "DISCOVER" if opts[53][0] == 1 else "REQUEST"
+            details = " ".join(f"{n}={socket.inet_ntoa(opts[n])}" for n in (50, 54)
+                               if len(opts.get(n, b"")) == 4)
+            log(f"收到 DHCP {action} xid={xid} {details}")
+        response = dhcp_response(payload_in, self.server, self.mac)
         if not response:
             return
         mac, kind, payload = response
@@ -285,7 +361,11 @@ class WiredDHCP:
                 return
             raise ct.WinError(code)
         self.mac = mac
-        log(f"DHCP {kind} → {PROFILES[self.server][1]}，选项 43 = askey")
+        log(f"已发 DHCP {kind} → {PROFILES[self.server][1]}，siaddr={self.server}，43=askey")
+        if kind == "ACK":
+            self.acks += 1
+            if self.acks == 3:
+                log("已发三轮 ACK。若没有 UDP 69 日志，请检查 Python 在直连网卡上的入站权限和恢复模式。")
 
 
 def tftp_request(request, files):
@@ -363,7 +443,7 @@ def udp(stack, ip, port):
     return sock
 
 
-def serve(server, files, tftp_only):
+def serve(server, files, tftp_only, recover=False):
     prefix, lease, _ = PROFILES[server]
     subnet = ipaddress.ip_interface(f"{server}/{prefix}").network
     with ExitStack() as stack:
@@ -371,7 +451,9 @@ def serve(server, files, tftp_only):
         if not tftp_only:
             if os.name != "nt":
                 raise ValueError("内置 DHCP 适用于 Windows 10/11。已有独立 DHCP 可使用 --tftp-only。")
-            idx = wired_index(server)
+            idx = wired_index(PC if recover else server)
+            if recover:
+                stack.enter_context(recovery_ip(idx))
             log(f"已选有线网卡 #{idx}，电脑 {server}/{prefix}。")
             dhcp = WiredDHCP(udp(stack, "", 67), server, idx)
         listener = udp(stack, server, 69)
@@ -390,14 +472,20 @@ def serve(server, files, tftp_only):
                 request, peer = listener.recvfrom(4096)
             except ConnectionResetError:
                 continue
+            preview = request[2:82].split(bytes(1), 1)[0]
+            log(f"收到 UDP 69，来自 {peer[0]}，操作 {request[:2].hex()}，文件 {preview!r}")
             if ipaddress.ip_address(peer[0]) not in subnet or peer[0] == server:
+                log("已忽略，来源不在直连网段。")
                 continue
             if device and peer[0] != device:
+                log("已忽略，和当前设备地址不同。")
                 continue
             if dhcp and dhcp.mac and peer[0] != lease:
+                log(f"来源与本次租约 {lease} 不符，已忽略。")
                 continue
             rrq = tftp_request(request, files)
             if not rrq:
+                log("已拒绝，只允许读取两个指定的 RAM 启动文件，传输模式为 octet。")
                 listener.sendto(b"\0\5\0\2Read only: SBE1V1K R3\0", peer)
                 continue
             name, options = rrq
@@ -442,16 +530,24 @@ def main():
     ap.add_argument("--check", action="store_true", help="只校验文件，不打开端口")
     ap.add_argument("--tftp-only", action="store_true", help="外部 DHCP 已配置 askey 时只开 TFTP")
     ap.add_argument("--server", choices=list(PROFILES), default=PC, help="有线网卡 IPv4，默认 192.168.8.2")
+    ap.add_argument("--recovery", action="store_true", help="管理员运行。临时给 192.168.8.2 所在有线网卡添加 172.16.252.252/16")
     args = ap.parse_args()
+    if args.recovery and (args.tftp_only or args.server != PC):
+        ap.error("--recovery 单独使用，无须指定 --server 或 --tftp-only")
+    if args.recovery:
+        args.server = RECOVERY
+    log("SBE1V1K R3 启动工具 v2 · 精简 DHCP")
     files = load_files(args.server)
     if args.check:
         return 0
     print("仅适用于 SBE1V1K 原厂恢复或已确认的 RAM 启动流程。禁止在自动写入模式下使用。")
     print("先退出其他 TFTP 软件。请只用网线直连电脑与 2.5G LAN1，拔掉 WAN 和其他网线。")
+    if args.recovery:
+        print("临时添加有线地址 172.16.252.252/16，完成后清理。保留 192.168.8.2 和现有网关。")
     if not args.tftp_only:
         input("确认直连后按回车，开启临时 DHCP 和只读 TFTP。")
-    serve(args.server, files, args.tftp_only)
-    if args.server != PC:
+    serve(args.server, files, args.tftp_only, args.recovery)
+    if args.server != PC and not args.recovery:
         log(f"传输服务已关闭。请把有线 IPv4 改回 {PC}/24，等待 1–2 分钟后打开 http://{LAN}/")
         return 0
     return 0 if check_lan() else 2
