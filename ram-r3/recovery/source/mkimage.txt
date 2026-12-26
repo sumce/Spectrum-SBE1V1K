@@ -1,0 +1,21 @@
+FIT description: SBE1V1K recovery launcher
+Created:         Sat Dec 26 00:20:00 2026
+ Image 0 (RTQ7300T)
+  Description:  model marker
+  Created:      Sat Dec 26 00:20:00 2026
+  Type:         Firmware
+  Compression:  uncompressed
+  Data Size:    1 Bytes = 0.00 KiB = 0.00 MiB
+  Architecture: ARM
+  OS:           Unknown OS
+  Load Address: unavailable
+  Hash algo:    sha256
+  Hash value:   6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d
+ Image 1 (script)
+  Description:  boot OpenWrt initramfs
+  Created:      Sat Dec 26 00:20:00 2026
+  Type:         Script
+  Compression:  uncompressed
+  Data Size:    82 Bytes = 0.08 KiB = 0.00 MiB
+  Hash algo:    sha256
+  Hash value:   becaddd9004fa72a3158cceccb1ef599916457d1cdcfd3b8affcf0cbef8c6650
