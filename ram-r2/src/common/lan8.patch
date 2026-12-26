@@ -1,0 +1,36 @@
+--- a/etc/board.d/02_network
++++ b/etc/board.d/02_network
+@@ -18,7 +18,8 @@
+ 		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4 lan5" "wan"
+ 		;;
+ 	spectrum,sbe1v1k)
+-		ucidef_set_interfaces_lan_wan "eth0 eth2 eth3" "eth1"
++		ucidef_set_interface lan device "eth0 eth2 eth3" protocol static ipaddr "192.168.8.1" netmask "255.255.255.0"
++		ucidef_set_interface_wan "eth1"
+ 		;;
+ 	*)
+ 		echo "Unsupported hardware. Network interfaces not initialized"
+--- a/etc/init.d/sbe1v1k
++++ b/etc/init.d/sbe1v1k
+@@ -48,6 +48,6 @@
+ 			return 1
+ 		fi
+ 	done
+-	sbe1v1k_log 'eth0/2/3 LAN 192.168.1.1, eth1 WAN manual only, Wi-Fi held'
++	sbe1v1k_log 'eth0/2/3 LAN 192.168.8.1, eth1 WAN manual only, Wi-Fi held'
+ 	return 0
+ }
+--- a/lib/preinit/00_preinit.conf
++++ b/lib/preinit/00_preinit.conf
+@@ -5,9 +5,9 @@
+ pi_init_cmd="/sbin/init"
+ pi_init_suppress_stderr="y"
+ pi_ifname=""
+-pi_ip="192.168.1.1"
++pi_ip="192.168.8.1"
+ pi_netmask="255.255.255.0"
+-pi_broadcast="192.168.1.255"
++pi_broadcast="192.168.8.255"
+ pi_preinit_net_messages=""
+ pi_preinit_no_failsafe_netmsg=""
+ pi_preinit_no_failsafe=""

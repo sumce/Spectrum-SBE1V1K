@@ -1,0 +1,13 @@
+FIT: 10267764 bytes, SHA-256 33a64572841635d1ff1c2c950b5d2bc3d27a3cd6118ad818cc37480df8e92c52
+Default configuration: config@al02-c4
+/images/kernel@1 10235374 bytes, verified crc32, sha1
+/images/fdt@1 30862 bytes, verified crc32, sha1
+Image: 19322888 bytes, text_offset 0x0 RAM 0x42200000 .. 0x434d0000 (end excluded)
+Staged FIT: 0x44000000 .. 0x449cac74 (end excluded)
+Board: spectrum,sbe1v1k, qcom,ipq9574
+Console: /soc@0/serial@78b1000
+Memory: 0x40000000 size to be provided by bootloader
+Built-in command line: console=ttyMSM0,115200n8 earlycon rdinit=/init
+Embedded initramfs: 3924892 bytes, decoded CPIO: 12698112 bytes
+CPIO: 1022 entries, device nodes, /init, BusyBox, musl loader and procd OK
+Static checks passed. Bootloader, actual RAM and board behavior require hardware checks.

@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+echo 'sysupgrade is unavailable on this RAM-only SBE1V1K image.' >&2
+exit 1

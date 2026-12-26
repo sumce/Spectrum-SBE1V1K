@@ -1,0 +1,22 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+set -eu
+die() { echo "sbe1v1k-ppe: $*" >&2; exit 1; }
+[ "$#" = 1 ] && [ "$1" = start ] || die 'use start in an isolated routed test after verifying firewall policy'
+[ "$(cat /tmp/sysinfo/board_name)" = spectrum,sbe1v1k ] && [ -f /etc/.sbe1v1k-ram-init ] || die 'wrong board or not RAM boot'
+[ -d /sys/module/qca_nss_dp ] || die 'verify QSDK ethernet first'
+[ ! -d /sys/module/ecm ] || die 'ECM already loaded'
+for key in flow_offloading flow_offloading_hw; do
+    case "$(uci -q get "firewall.@defaults[0].$key" || true)" in 1|on|true|yes) die 'disable firewall flow offloading first';; esac
+done
+nft list table inet fw4 >/dev/null || die 'check firewall4 first'
+for mod in qca-nss-ppe-rule qca-nss-ppe-vp qca-nss-ppe-vlan qca-nss-ppe-bridge-mgr qca-nss-sfe; do
+    [ -d "/sys/module/${mod//-/_}" ] || /sbin/modprobe "$mod" || die "cannot load $mod"
+    [ -d "/sys/module/${mod//-/_}" ] || die "$mod missing after loading"
+done
+d=$(mktemp -d /tmp/sbe-ecm.XXXXXX)
+trap 'rm -f "$d/ecm"; rmdir "$d"' EXIT
+printf '%s\n' 'ecm front_end_selection=3' > "$d/ecm"
+/sbin/kmodloader "$d/" || die 'ECM load failed'
+[ -d /sys/module/ecm ] || die 'no ECM loaded'
+echo 'PPE front end requested. Check ECM and PPE counters during new routed flows. Cold reboot to reset.'

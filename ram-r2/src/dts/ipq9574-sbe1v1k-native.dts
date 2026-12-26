@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
+/*
+ * Spectrum SBE1V1K initramfs, OpenWrt PPE driver, only ports 3 and 4.
+ * Adapted from 1451229086/sbe1v1k-wrt-builder, aa9392e39336.
+ * QSDK 12.5 datapath properties and interrupt ordering follow the
+ * Spectrum SBE1V1K FIT supplied with QWRT R26.12.06.
+ * No flash layout or per-unit addresses are assumed.
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include "ipq9574-rdp-common.dtsi"
+
+
+
+/ {
+	model = "Spectrum SBE1V1K";
+	compatible = "spectrum,sbe1v1k", "qcom,ipq9574";
+
+	/* Drop reference-board GPIO assignments and leave flash unprobed. */
+	/delete-node/ gpio-keys;
+	/delete-node/ leds;
+
+	aliases {
+		serial0 = &blsp1_uart2;
+	};
+
+	fan: pwm-fan {
+		compatible = "pwm-fan";
+		pwms = <&pwm 3 40000 0>;
+		pinctrl-0 = <&fan_tach_pins>;
+		pinctrl-names = "default";
+		/* tachometer on GPIO 40, two pulses per revolution */
+		interrupts-extended = <&tlmm 40 IRQ_TYPE_EDGE_FALLING>;
+		pulses-per-revolution = <2>;
+		#cooling-cells = <2>;
+		cooling-levels = <36 72 128 255>;
+	};
+
+	/*
+	 * top-glue-thermal (tsens 15) already exists in ipq9574.dtsi with
+	 * its critical trip; this adds the active trips and the fan as the
+	 * cooling device.  Duty levels follow the official OpenWrt image.
+	 */
+	thermal-zones {
+		top-glue-thermal {
+			trips {
+				fan_trip_0: fan-active-0 {
+					temperature = <40000>;
+					hysteresis = <2000>;
+					type = "active";
+				};
+
+				fan_trip_1: fan-active-1 {
+					temperature = <50000>;
+					hysteresis = <2000>;
+					type = "active";
+				};
+
+				fan_trip_2: fan-active-2 {
+					temperature = <65000>;
+					hysteresis = <2000>;
+					type = "active";
+				};
+
+				fan_trip_3: fan-active-3 {
+					temperature = <80000>;
+					hysteresis = <2000>;
+					type = "active";
+				};
+			};
+
+			cooling-maps {
+				map_fan_0: map-fan-0 {
+					trip = <&fan_trip_0>;
+					cooling-device = <&fan 0 0>;
+				};
+
+				map_fan_1: map-fan-1 {
+					trip = <&fan_trip_1>;
+					cooling-device = <&fan 1 1>;
+				};
+
+				map_fan_2: map-fan-2 {
+					trip = <&fan_trip_2>;
+					cooling-device = <&fan 2 2>;
+				};
+
+				map_fan_3: map-fan-3 {
+					trip = <&fan_trip_3>;
+					cooling-device = <&fan 3 3>;
+				};
+			};
+		};
+	};
+};
+
+/* RAM-only profile. No RDP433 SPI NOR map, NAND or eMMC probe. */
+&blsp1_spi0 {
+	status = "disabled";
+	/delete-node/ flash@0;
+};
+&sdhc_1 { status = "disabled"; };
+&qpic_bam { status = "disabled"; };
+&qpic_nand {
+	status = "disabled";
+	/delete-node/ flash@0;
+};
+
+/* Keep the bootloader CPU operating point during this RAM test. */
+&CPU0 { /delete-property/ operating-points-v2; };
+&CPU1 { /delete-property/ operating-points-v2; };
+&CPU2 { /delete-property/ operating-points-v2; };
+&CPU3 { /delete-property/ operating-points-v2; };
+
+&{/reserved-memory} {
+	tzapp@49b00000 {
+		no-map;
+		reg = <0x0 0x49b00000 0x0 0x00600000>;
+	};
+	nss@40000000 {
+		no-map;
+		reg = <0x0 0x40000000 0x0 0x2000000>;
+	};
+};
+
+&tlmm {
+	pwm_pins: pwm-pins {
+		pins = "gpio53";
+		function = "pwm";
+		drive-strength = <8>;
+	};
+
+	fan_tach_pins: fan-tach-pins {
+		pins = "gpio40";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-up;
+	};
+};
+
+&pwm {
+	pinctrl-0 = <&pwm_pins>;
+	pinctrl-names = "default";
+	status = "okay";
+};
+
+&mdio {
+	reset-gpios = <&tlmm 60 GPIO_ACTIVE_LOW>;
+	clock-frequency = <6250000>;
+	status = "okay";
+
+	ethernet-phy-package@10 {
+		compatible = "qcom,qca8075-package";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		reg = <0x10>;
+		qcom,package-mode = "qsgmii";
+		qcom,tx-drive-strength-milliwatt = <300>;
+
+		phy2: ethernet-phy@12 {
+			compatible = "ethernet-phy-ieee802.3-c22";
+			reg = <0x12>;
+		};
+
+		phy3: ethernet-phy@13 {
+			compatible = "ethernet-phy-ieee802.3-c22";
+			reg = <0x13>;
+		};
+	};
+};
+
+&qcom_ppe {
+	status = "okay";
+	ethernet-ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		port@3 {
+			reg = <3>;
+			phy-mode = "qsgmii";
+			managed = "in-band-status";
+			label = "eth2";
+			phy-handle = <&phy2>;
+			pcs-handle = <&pcs0_ch2>;
+			clocks = <&nsscc NSS_CC_PORT3_MAC_CLK>,
+				 <&nsscc NSS_CC_PORT3_RX_CLK>,
+				 <&nsscc NSS_CC_PORT3_TX_CLK>;
+			clock-names = "port_mac",
+				      "port_rx",
+				      "port_tx";
+			resets = <&nsscc PORT3_MAC_ARES>,
+				 <&nsscc PORT3_RX_ARES>,
+				 <&nsscc PORT3_TX_ARES>;
+			reset-names = "port_mac",
+				      "port_rx",
+				      "port_tx";
+		};
+
+		port@4 {
+			reg = <4>;
+			phy-mode = "qsgmii";
+			managed = "in-band-status";
+			label = "eth3";
+			phy-handle = <&phy3>;
+			pcs-handle = <&pcs0_ch3>;
+			clocks = <&nsscc NSS_CC_PORT4_MAC_CLK>,
+				 <&nsscc NSS_CC_PORT4_RX_CLK>,
+				 <&nsscc NSS_CC_PORT4_TX_CLK>;
+			clock-names = "port_mac",
+				      "port_rx",
+				      "port_tx";
+			resets = <&nsscc PORT4_MAC_ARES>,
+				 <&nsscc PORT4_RX_ARES>,
+				 <&nsscc PORT4_TX_ARES>;
+			reset-names = "port_mac",
+				      "port_rx",
+				      "port_tx";
+		};
+
+	};
+};
+
+#include "diag-led.dtsi"

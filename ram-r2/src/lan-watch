@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# No generated traffic. Green requires an ARP entry learned for the test PC.
+state=
+while :; do
+    next=yellow
+    if [ -d /sys/class/net/br-lan ] &&
+       [ "$(cat /sys/class/net/br-lan/carrier 2>/dev/null)" = 1 ] &&
+       ip -4 -o addr show dev br-lan 2>/dev/null | grep -q 'inet 192\.168\.8\.1/24 '; then
+        next=cyan
+        if awk '$1=="192.168.8.2" && $3=="0x2" && $4!="00:00:00:00:00:00" && $6=="br-lan" { ok=1 } END { exit !ok }' /proc/net/arp; then
+            next=green
+        fi
+    fi
+    if [ "$state" != "$next" ]; then
+        /sbin/diag-led "$next" || :
+        echo "LAN watch: $next" >>/tmp/sbe1v1k-wired.log
+        state=$next
+    fi
+    sleep 2
+done

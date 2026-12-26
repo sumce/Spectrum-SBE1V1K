@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
+/*
+ * Askey / Spectrum SBE1V1K.  Include last, after deleting the RDP LEDs.
+ * Match OpenWrt ipq9570-sbe1v1k.dts, but let the LED driver own just
+ * its own three pins. Leave the existing PWM3 fan and tach input alone.
+ */
+#include <dt-bindings/leds/common.h>
+
+&tlmm {
+	diag_led_pins: diag-led-state {
+		pins = "gpio44", "gpio45", "gpio56";
+		function = "pwm";
+		drive-strength = <8>;
+	};
+};
+
+/ {
+	leds {
+		compatible = "pwm-leds";
+		pinctrl-names = "default";
+		pinctrl-0 = <&diag_led_pins>;
+
+		led-blue {
+            default-state = "on";
+			color = <LED_COLOR_ID_BLUE>;
+			function = LED_FUNCTION_STATUS;
+			pwms = <&pwm 2 16000 0>;
+			max-brightness = <255>;
+		};
+
+		led-red {
+			color = <LED_COLOR_ID_RED>;
+			function = LED_FUNCTION_STATUS;
+			pwms = <&pwm 0 16000 0>;
+			max-brightness = <255>;
+		};
+
+		led-green {
+			color = <LED_COLOR_ID_GREEN>;
+			function = LED_FUNCTION_STATUS;
+			pwms = <&pwm 1 16000 0>;
+			max-brightness = <255>;
+		};
+	};
+};

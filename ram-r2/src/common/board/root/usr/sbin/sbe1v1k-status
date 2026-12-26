@@ -1,0 +1,34 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Read-only health check. Never changes GPIO, fan or radio state.
+printf 'Model: '; cat /tmp/sysinfo/model
+printf 'Board: '; cat /tmp/sysinfo/board_name
+printf 'Kernel: '; uname -r
+awk '$2 == "/" { print "Root:", $1, $3 }' /proc/mounts
+if [ -r /tmp/sbe1v1k-wired.log ]; then cat /tmp/sbe1v1k-wired.log; fi
+for f in /sys/class/hwmon/hwmon*/fan*_input; do
+	[ -r "$f" ] || continue
+	printf '%s %s RPM\n' "$f" "$(cat "$f")"
+done
+for z in /sys/class/thermal/thermal_zone*; do
+	[ -r "$z/temp" ] && [ -r "$z/type" ] || continue
+	printf '%s %s mC\n' "$(cat "$z/type")" "$(cat "$z/temp")"
+done
+ip -br link
+ip -br addr
+for d in 1 2 3; do
+	dev=/sys/bus/pci/devices/000$d:01:00.0
+	if [ ! -d "$dev" ]; then
+		printf '%s missing\n' "${dev##*/}"
+	elif [ -L "$dev/driver" ]; then
+		printf '%s bound to %s\n' "${dev##*/}" "$(readlink "$dev/driver")"
+	else
+		printf '%s unbound, driver override %s\n' "${dev##*/}" "$(cat "$dev/driver_override")"
+	fi
+done
+for f in /proc/sys/ppe/ppe_drv/if_bm_to_offload \
+	/sys/kernel/debug/ecm/ecm_ppe_ipv*/accelerated_count \
+	/sys/module/ath12k/parameters/ppe_ds; do
+	[ -r "$f" ] && printf '%s = %s\n' "$f" "$(cat "$f")"
+done
+exit 0

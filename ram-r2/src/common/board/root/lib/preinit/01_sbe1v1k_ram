@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# This rootfs is dedicated to RAM boot. Protect preinit even if a procd
+# invocation has cleared the environment inherited from /init.
+export INITRAMFS=1

@@ -1,0 +1,10 @@
+. ../../environment
+export BASE=$RAM/ib
+export HOST=$BASE/staging_dir/host
+export STAGING_DIR_HOST=$HOST
+export APK=$HOST/bin/apk
+export ROOT=$RAM/freshfs
+export PATH=$HOST/bin:$PATH
+api() {
+ "$HOST/bin/fakeroot" "$APK" --root "$ROOT" --keys-dir "$BASE/keys" --arch aarch64_cortex-a53 --cache-dir "$RAM/ibcache" --no-logfile --repositories-file "$RAM/repositories" --no-network "$@"
+}

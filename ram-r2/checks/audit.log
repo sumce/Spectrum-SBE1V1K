@@ -1,0 +1,2 @@
+Verified a NSSCC parent names in kernel, 300 mV DTS, PWM LEDs, separate fan, driver ownership, FIT configurations, 21 modules, no unresolved imports.
+Verified b NSSCC parent names in kernel, 300 mV DTS, PWM LEDs, separate fan, driver ownership, FIT configurations, 2 modules, no unresolved imports.

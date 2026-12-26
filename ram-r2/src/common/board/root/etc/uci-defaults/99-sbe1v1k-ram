@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Applied by S10boot, after config_generate, before the network starts.
+[ "$(board_name)" = 'spectrum,sbe1v1k' ] || exit 0
+[ "$(uci -q get network.wan.device)" = eth1 ] || exit 1
+uci -q set network.wan.auto='0' || exit 1
+if uci -q get network.wan6 >/dev/null; then
+	uci -q set network.wan6.auto='0' || exit 1
+fi
+uci -q commit network || exit 1
+exit 0

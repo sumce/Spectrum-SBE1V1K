@@ -1,0 +1,57 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Supply per-unit calibration in RAM. Never read a block device or load a module.
+set -eu
+umask 077
+die() { echo "sbe1v1k-caldata: $*" >&2; exit 1; }
+[ "$(cat /tmp/sysinfo/board_name)" = 'spectrum,sbe1v1k' ] || die "wrong board"
+[ -f /etc/ath12k.manual-load ] || die "missing initramfs hold"
+[ ! -e /sys/module/ath12k ] || die "ath12k is already loaded"
+[ "$#" -eq 0 ] || die "place files under /tmp/sbe1v1k-cal and run without arguments"
+src=/tmp/sbe1v1k-cal
+dst=/lib/firmware/ath12k/QCN9274/hw2.0
+[ -d "$src" ] && [ ! -L "$src" ] || die "missing private calibration directory"
+[ -s "$dst/board-2.bin" ] || die "missing board-2.bin"
+bdf=$(sha256sum "$dst/board-2.bin")
+[ "${bdf%% *}" = 57ef9bfb61a00bbf5d1d7e4ea7703ee06cdc451b2264f6007cae7c3d8a17fac5 ] ||
+	die "unexpected BDF, need ipq-wifi-askey_sbe1v1k from v25.12.7"
+
+# Check all three members of the WSI group before lifting the hold.
+for domain in 1 2 3; do
+	addr=000$domain:01:00.0
+	pci=/sys/bus/pci/devices/$addr
+	case "$domain" in
+		1) variant=Askey-SBE1V1K_1 ;;
+		2) variant=Askey-SBE1V1K_4 ;;
+		3) variant=Askey-SBE1V1K_2 ;;
+	esac
+	[ -d "$pci" ] && [ ! -e "$pci/driver" ] || die "$addr missing or bound"
+	[ "$(cat "$pci/vendor")" = 0x17cb ] && [ "$(cat "$pci/device")" = 0x1109 ] ||
+		die "unexpected PCI ID on $addr"
+	[ "$(tr -d '\000' < "$pci/of_node/qcom,calibration-variant")" = "$variant" ] ||
+		die "incorrect device tree variant on $addr"
+	[ "$(cat "$pci/driver_override")" = sbe1v1k-cal-hold ] || die "$addr missing hold"
+	name=cal-pci-$addr.bin
+	for input in "$src/$name" "$src/$name.sha256"; do
+		[ -f "$input" ] && [ ! -L "$input" ] || die "invalid $input"
+	done
+	[ "$(wc -c < "$src/$name")" -eq 184320 ] || die "$name has wrong size"
+	hash=$(sha256sum "$src/$name")
+	[ "${hash%% *}" = "$(cat "$src/$name.sha256")" ] || die "$name checksum mismatch"
+	[ ! -L "$dst/$name" ] || die "$name is a symlink"
+	if [ -e "$dst/$name" ]; then
+		[ -f "$dst/$name" ] && cmp -s "$src/$name" "$dst/$name" ||
+			die "refusing to overwrite $name"
+	fi
+done
+for domain in 1 2 3; do
+	name=cal-pci-000$domain:01:00.0.bin
+	[ -f "$dst/$name" ] || cp "$src/$name" "$dst/$name"
+	chmod 600 "$dst/$name"
+	hash=$(sha256sum "$dst/$name")
+	[ "${hash%% *}" = "$(cat "$src/$name.sha256")" ] || die "$name copy failed"
+done
+for domain in 1 2 3; do
+	printf '\n' > "/sys/bus/pci/devices/000$domain:01:00.0/driver_override"
+done
+echo 'Staged all 3 radio calibration files in RAM. ath12k remains unloaded.'

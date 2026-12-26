@@ -1,0 +1,15 @@
+# Source from the ram-r2 directory, after preparing OpenWrt and the ARM64 SDK.
+export DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export KIT="$(dirname "$DIR")"
+export O=/path/to/patched-openwrt-v25.12.7
+export K=/path/to/linux-6.12.122
+export LINUX=$K
+export DTS=$K/arch/arm64/boot/dts/qcom
+export RAM=$DIR/src/common
+export WORK=$DIR
+export ARCH=arm64 CROSS_COMPILE=aarch64-openwrt-linux-musl-
+export MODULES=$DIR/modules WIRELESS_WORK=$DIR/wireless
+export KBUILD_BUILD_USER=openwrt KBUILD_BUILD_HOST=builder KBUILD_BUILD_TIMESTAMP='Sun Dec 20 00:00:00 UTC 2026'
+export SOURCE_DATE_EPOCH=1798298958
+export PATH=$K/scripts/dtc:$PATH
+umask 022

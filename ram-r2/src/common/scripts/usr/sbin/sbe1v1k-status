@@ -1,0 +1,22 @@
+#!/bin/sh
+# Read-only. No passwords, calibration or packet capture.
+echo "Board $(cat /tmp/sysinfo/board_name) / kernel $(uname -r)"
+awk '$2 == "/" {print "root", $3}' /proc/mounts
+cat /tmp/sbe1v1k-wired.log 2>/dev/null
+for d in eth0 eth1 eth2 eth3; do
+    if [ -d /sys/class/net/$d ]; then
+        printf '%s %s %s\n' "$d" "$(cat /sys/class/net/$d/operstate)" "$(cat /sys/class/net/$d/speed 2>/dev/null)"
+    else echo "$d absent"; fi
+done
+for d in /sys/class/thermal/thermal_zone*;do
+    [ -r "$d/temp" ] && printf '%s %s mC\n' "$(cat "$d/type")" "$(cat "$d/temp")"
+done
+for f in /sys/class/hwmon/hwmon*/fan1_input;do [ ! -r "$f" ] || echo "$f $(cat "$f") rpm"; done
+for d in /sys/bus/pci/devices/000[123]:01:00.0;do
+    [ -e "$d" ] && printf 'PCI %s %s %s\n' "${d##*/}" "$(cat "$d/device")" "$(readlink "$d/driver" || cat "$d/driver_override")"
+done
+for f in /proc/sys/ppe/ppe_drv/if_bm_to_offload; do [ ! -r "$f" ] || echo "$f $(cat "$f")"; done
+lsmod | grep -Ei 'qca|ath12k|qmi|qrtr|mhi|ecm|mac80211|cfg80211'
+for f in /sys/module/ath12k/parameters/ppe_ds /sys/kernel/debug/ath12k/*/direct_switch /sys/kernel/debug/qca-nss-ppe/ppe_ds/ppe_ds_node_stats /sys/kernel/debug/ecm/ecm_ppe_ipv*/accelerated_count;do
+    if [ -r "$f" ];then echo "$f"; cat "$f"; fi
+done

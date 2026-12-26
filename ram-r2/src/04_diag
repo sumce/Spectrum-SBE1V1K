@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-only
+sbe1v1k_mark_preinit() {
+    [ "$(board_name)" = spectrum,sbe1v1k ] || return 0
+    /sbin/diag-led white || :
+}
+boot_hook_add preinit_main sbe1v1k_mark_preinit

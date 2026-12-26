@@ -1,0 +1,53 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-2.0-only
+# Bring up only the MAC datapath. No automatic flow offload, radio, or WAN.
+START=11
+
+sbe1v1k_log() {
+	printf '%s\n' "$*" >> /tmp/sbe1v1k-wired.log
+	printf '%s\n' "SBE1V1K RAM: $*" > /dev/console
+}
+
+start() {
+	local module dev
+
+	if [ -e /tmp/.sbe1v1k-skip-wired ]; then
+		sbe1v1k_log 'wired autoload skipped from the serial console'
+		return 0
+	fi
+	if [ "$(board_name)" != 'spectrum,sbe1v1k' ] ||
+	   [ ! -f /etc/.sbe1v1k-ram-init ] ||
+	   ! awk '$2 == "/" && $3 == "tmpfs" { ok=1 } END { exit !ok }' /proc/mounts; then
+		sbe1v1k_log 'missing SBE1V1K board or RAM root, leaving QSDK unloaded'
+		return 1
+	fi
+	if [ "$(uci -q get network.lan.device)" != br-lan ] ||
+	   [ "$(uci -q get network.wan.device)" != eth1 ] ||
+	   [ "$(uci -q get network.wan.auto)" != 0 ] ||
+	   { uci -q get network.wan6 >/dev/null && [ "$(uci -q get network.wan6.auto)" != 0 ]; }; then
+		sbe1v1k_log 'unexpected network defaults, leaving QSDK unloaded'
+		return 1
+	fi
+	for module in qcom_ppe pcs_qcom_ipq9574 ath12k ecm; do
+		if [ -d "/sys/module/$module" ]; then
+			sbe1v1k_log "unexpected $module already loaded, stopping wired setup"
+			return 1
+		fi
+	done
+	for module in qca-ssdk qca-nss-ppe qca-nss-dp; do
+		[ -d "/sys/module/${module//-/_}" ] && continue
+		sbe1v1k_log "loading $module"
+		if ! /sbin/modprobe "$module" || [ ! -d "/sys/module/${module//-/_}" ]; then
+			sbe1v1k_log "$module unavailable, check dmesg on the serial console"
+			return 1
+		fi
+	done
+	for dev in eth0 eth1 eth2 eth3; do
+		if [ ! -e "/sys/class/net/$dev" ]; then
+			sbe1v1k_log "$dev missing after probe, check PHY and port registration"
+			return 1
+		fi
+	done
+	sbe1v1k_log 'eth0/2/3 LAN 192.168.1.1, eth1 WAN manual only, Wi-Fi held'
+	return 0
+}

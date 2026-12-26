@@ -1,0 +1,48 @@
+--- a/drivers/clk/qcom/nsscc-ipq9574.c
++++ b/drivers/clk/qcom/nsscc-ipq9574.c
+@@ -115,13 +115,19 @@
+ 	{ P_UNIPHY1_NSS_TX_CLK, 5 },
+ };
+ 
++/*
++ * Keep the DT parent as the first choice. When SSDK owns the UNIPHYs,
++ * the PCS MMIO nodes are disabled and CCF rejects their phandles with
++ * -ENOENT, even if a clock provider is registered on each node. In that
++ * case resolve the corresponding raw clock registered by SSDK by name.
++ */
+ static const struct clk_parent_data nss_cc_parent_data_0[] = {
+ 	{ .index = DT_XO },
+ 	{ .index = DT_BIAS_PLL_CC_CLK },
+-	{ .index = DT_UNIPHY0_NSS_RX_CLK },
+-	{ .index = DT_UNIPHY0_NSS_TX_CLK },
+-	{ .index = DT_UNIPHY1_NSS_RX_CLK },
+-	{ .index = DT_UNIPHY1_NSS_TX_CLK },
++	{ .index = DT_UNIPHY0_NSS_RX_CLK, .name = "uniphy0_gcc_rx_clk" },
++	{ .index = DT_UNIPHY0_NSS_TX_CLK, .name = "uniphy0_gcc_tx_clk" },
++	{ .index = DT_UNIPHY1_NSS_RX_CLK, .name = "uniphy1_gcc_rx_clk" },
++	{ .index = DT_UNIPHY1_NSS_TX_CLK, .name = "uniphy1_gcc_tx_clk" },
+ };
+ 
+ static const struct parent_map nss_cc_parent_map_1[] = {
+@@ -172,8 +178,8 @@
+ static const struct clk_parent_data nss_cc_parent_data_4[] = {
+ 	{ .index = DT_XO },
+ 	{ .index = DT_BIAS_PLL_CC_CLK },
+-	{ .index = DT_UNIPHY0_NSS_RX_CLK },
+-	{ .index = DT_UNIPHY0_NSS_TX_CLK },
++	{ .index = DT_UNIPHY0_NSS_RX_CLK, .name = "uniphy0_gcc_rx_clk" },
++	{ .index = DT_UNIPHY0_NSS_TX_CLK, .name = "uniphy0_gcc_tx_clk" },
+ };
+ 
+ static const struct parent_map nss_cc_parent_map_5[] = {
+@@ -186,8 +192,8 @@
+ static const struct clk_parent_data nss_cc_parent_data_5[] = {
+ 	{ .index = DT_XO },
+ 	{ .index = DT_BIAS_PLL_CC_CLK },
+-	{ .index = DT_UNIPHY2_NSS_RX_CLK },
+-	{ .index = DT_UNIPHY2_NSS_TX_CLK },
++	{ .index = DT_UNIPHY2_NSS_RX_CLK, .name = "uniphy2_gcc_rx_clk" },
++	{ .index = DT_UNIPHY2_NSS_TX_CLK, .name = "uniphy2_gcc_tx_clk" },
+ };
+ 
+ static const struct parent_map nss_cc_parent_map_6[] = {

@@ -1,0 +1,26 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# SBE1V1K. Limit green to ~18% duty as in vendor firmware.
+case "$1" in
+    red)     set -- 255 0 0 ;;
+    green)   set -- 0 45 0 ;;
+    blue)    set -- 0 0 255 ;;
+    white)   set -- 255 45 255 ;;
+    yellow)  set -- 255 45 0 ;;
+    cyan)    set -- 0 45 255 ;;
+    magenta) set -- 255 0 255 ;;
+    off)     set -- 0 0 0 ;;
+    *) echo "usage: diag-led red|green|blue|white|yellow|cyan|magenta|off" >&2; exit 2 ;;
+esac
+leds=/sys/class/leds
+for color in red green blue; do
+    [ -w "$leds/$color:status/brightness" ] || exit 1
+done
+for color in red green blue; do
+    node=$leds/$color:status
+    if [ -e "$node/trigger" ]; then
+        printf 'none\n' > "$node/trigger" || exit 1
+    fi
+    printf '%s\n' "$1" > "$node/brightness" || exit 1
+    shift
+done

@@ -1,0 +1,26 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Arm radios only after an explicit mode request, calibration and staged prerequisites.
+set -eu
+die() { echo "sbe1v1k-wifi: $*" >&2; exit 1; }
+[ "$#" -eq 1 ] || die 'use 0 for a baseline or 1 for experimental direct switch'
+case "$1" in 0) expected=N;; 1) expected=Y;; *) die 'mode must be 0 or 1';; esac
+[ "$(cat /tmp/sysinfo/board_name)" = spectrum,sbe1v1k ] && [ -f /etc/.sbe1v1k-ram-init ] || die 'wrong board or not RAM boot'
+[ ! -e /sys/module/ath12k ] || die 'ath12k already present, reboot to switch modes'
+[ -d /sys/module/qca_nss_dp ] || die 'verify QSDK ethernet first'
+[ -d /tmp/sbe1v1k-cal ] || die 'supply the calibration directory for this unit at /tmp/sbe1v1k-cal'
+# Load the MHI QRTR transport explicitly. It is not a direct symbol dependency.
+for mod in cmac michael_mic qrtr mhi qrtr-mhi qmi_helpers compat cfg80211 mac80211 ath qca-nss-ppe-vp qca-nss-ppe-ds; do
+    [ -d "/sys/module/${mod//-/_}" ] || /sbin/modprobe "$mod" || die "cannot load $mod"
+    [ -d "/sys/module/${mod//-/_}" ] || die "$mod missing after loading"
+done
+# This performs all per-unit data and PCI checks, then releases driver_override.
+/usr/sbin/sbe1v1k-caldata
+d=$(mktemp -d /tmp/sbe-radio.XXXXXX)
+trap 'rm -f "$d/ath12k"; rmdir "$d"' EXIT
+printf 'ath12k ppe_ds=%s\n' "$1" > "$d/ath12k"
+/sbin/kmodloader "$d/" || die 'ath12k load failed, check dmesg'
+value=$(cat /sys/module/ath12k/parameters/ppe_ds)
+[ "$value" = "$expected" ] || die 'unexpected module parameter'
+printf 'ath12k loaded, ppe_ds=%s. Check all 3 QMI radios with dmesg and iw phy before configuring an AP.\n' "$value"
+echo 'Configure with LuCI after the radios have registered. No SSID or passphrase is preset.'
