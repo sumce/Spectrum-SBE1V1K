@@ -8,6 +8,8 @@
 
 ## 第一次连接
 
+Windows 用户可用 [Python 启动脚本和分步说明](boot/)。脚本会提供两个阶段的文件，使用脚本时请先退出原有 TFTP 软件。
+
 1. 校验 `initramfs.itb` 与随包的 `SHA256SUMS`。Windows 可执行 `Get-FileHash .\initramfs.itb -Algorithm SHA256`。
 2. 沿用已经确认只启动内存镜像的 TFTP 环境，保留第一阶段启动脚本、电脑 TFTP 服务地址和引导程序请求的文件名。若原厂恢复模式依次请求 `rtq7300t_boot_auto_upgrade_fw.img` 和 `initramfs.itb`，只替换第二个文件。可查阅[原厂恢复模式的中文说明](https://github.com/OneNAS-space/Askey_Spectrum_SBE1V1K/blob/main/README_SBE1V1K_cn.md)。不要把内核文件改名覆盖第一阶段脚本。
 3. 电脑用网线直连 **2.5G LAN1**，也可以试两个千兆口。先拔掉上级网络及其他网线。若现有 TFTP 引导必须使用另一个端口，先完成下载，再换到 LAN1。传输完成不代表内核已经起来。
