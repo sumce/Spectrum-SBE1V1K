@@ -1,0 +1,7 @@
+WARNING: modpost: missing MODULE_DESCRIPTION() in drivers/bus/mhi/host/mhi.o
+WARNING: modpost: missing MODULE_DESCRIPTION() in drivers/net/phy/realtek/realtek.o
+WARNING: modpost: missing MODULE_DESCRIPTION() in drivers/net/pcs/pcs-qcom-ipq9574.o
+WARNING: modpost: missing MODULE_DESCRIPTION() in drivers/net/ethernet/qualcomm/ppe/qcom-ppe.o
+WARNING: modpost: missing MODULE_DESCRIPTION() in net/qrtr/qrtr.o
+WARNING: modpost: missing MODULE_DESCRIPTION() in net/qrtr/qrtr-smd.o
+WARNING: modpost: missing MODULE_DESCRIPTION() in net/qrtr/qrtr-mhi.o

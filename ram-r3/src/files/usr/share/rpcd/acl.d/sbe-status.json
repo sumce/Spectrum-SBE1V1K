@@ -1,0 +1,9 @@
+{
+  "sbe-status": {
+    "description": "Read SBE1V1K hardware counters",
+    "read": {
+      "file": { "/usr/sbin/sbe-status": [ "exec" ] },
+      "ubus": { "file": [ "exec" ] }
+    }
+  }
+}

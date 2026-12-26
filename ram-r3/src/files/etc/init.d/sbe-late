@@ -1,0 +1,15 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-2.0-only
+# Keep the LAN available even if a radio takes a long time to start.
+START=98
+USE_PROCD=1
+start_service() {
+    [ "$(board_name)" = "askey,sbe1v1k" ] || return 0
+    procd_open_instance led
+    procd_set_param command /usr/libexec/sbe-ready
+    procd_close_instance
+    procd_open_instance wlan
+    procd_set_param command /usr/libexec/sbe-radio
+    procd_set_param stderr 1
+    procd_close_instance
+}

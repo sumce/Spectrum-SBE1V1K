@@ -1,0 +1,2 @@
+luci-light luci-mod-admin-full luci-app-firewall luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn px5g-mbedtls
+iperf3 ethtool iwinfo

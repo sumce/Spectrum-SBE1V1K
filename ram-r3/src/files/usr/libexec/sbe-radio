@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# ath12k asynchronously probes three PCI devices. Let netifd handle the normal
+# ieee80211 hotplug events. Never synthesize board or calibration data.
+n=0
+while [ "$n" -lt 30 ]; do
+    if [ -d /sys/class/net/br-lan ] && [ -L /sys/bus/platform/drivers/qcom_ppe/3a000000.ethernet ] &&
+       grep -qsx 'PARTNAME=0:ART' /sys/class/block/mmcblk*p*/uevent; then
+        logger -t sbe-radio 'Loading ath12k with device calibration from ART'
+        modprobe ath12k && modprobe ath12k_wifi7 && exit 0
+        logger -t sbe-radio 'ath12k failed to load'
+        exit 1
+    fi
+    n=$((n+1))
+    sleep 1
+done
+logger -t sbe-radio 'Missing br-lan, PPE or ART. Leaving radios offline.'
+exit 1

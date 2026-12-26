@@ -1,0 +1,33 @@
+image.its:48.24-55.5: Warning (unit_address_vs_reg): /configurations/config@rtq7300t-rev0: node has a unit name, but no reg or ranges property
+FIT description: ARM64 OpenWrt FIT (Flattened Image Tree)
+Created:         Sat Dec 26 00:20:00 2026
+ Image 0 (kernel-1)
+  Description:  ARM64 OpenWrt Linux-6.18.66
+  Created:      Sat Dec 26 00:20:00 2026
+  Type:         Kernel Image
+  Compression:  gzip compressed
+  Data Size:    16226945 Bytes = 15846.63 KiB = 15.48 MiB
+  Architecture: AArch64
+  OS:           Linux
+  Load Address: 0x42200000
+  Entry Point:  0x42200000
+  Hash algo:    crc32
+  Hash value:   1183c704
+  Hash algo:    sha1
+  Hash value:   46bcfba40d8789aa4d0891bd8c246e074a3b2830
+ Image 1 (fdt-1)
+  Description:  ARM64 OpenWrt askey_sbe1v1k device tree blob
+  Created:      Sat Dec 26 00:20:00 2026
+  Type:         Flat Device Tree
+  Compression:  uncompressed
+  Data Size:    40018 Bytes = 39.08 KiB = 0.04 MiB
+  Architecture: AArch64
+  Hash algo:    crc32
+  Hash value:   b64a0fc5
+  Hash algo:    sha1
+  Hash value:   6183425dd51d10a3fb38a6276084248da38a57c6
+ Default Configuration: 'config@rtq7300t-rev0'
+ Configuration 0 (config@rtq7300t-rev0)
+  Description:  OpenWrt askey_sbe1v1k
+  Kernel:       kernel-1
+  FDT:          fdt-1

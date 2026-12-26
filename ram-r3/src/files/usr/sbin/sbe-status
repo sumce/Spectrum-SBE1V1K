@@ -1,0 +1,87 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Read-only status for OpenWrt SBE1V1K, native qcom_ppe and ath12k.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C
+exec 2>/dev/null
+get() { local v; if IFS= read -r v < "$1"; then printf '%s' "$v"; else printf '?'; fi; }
+yn() { if "$@" >/dev/null; then printf yes; else printf no; fi; }
+net=/sys/class/net
+board=$(get /tmp/sysinfo/board_name)
+case "$board" in askey,sbe1v1k|spectrum,sbe1v1k) ;; *) board='unconfirmed' ;; esac
+printf 'Board=%s  Linux=%s\n' "$board" "$(uname -r)"
+port() {
+    local d="$net/$1" c speed
+    printf '%-6s %-5s ' "$1" "$2"
+    if [ ! -d "$d" ]; then echo absent; return; fi
+    speed=-
+    case "$(get "$d/carrier")" in
+        1) c=up; speed=$(get "$d/speed") ;;
+        0) c=down ;;
+        *) c=$(get "$d/operstate") ;;
+    esac
+    printf 'link=%-7s Mbps=%s br-lan=%s RX/TX-pkts=%s/%s errors=%s/%s\n' "$c" "$speed" \
+        "$(yn test -d "$net/br-lan/brif/$1")" "$(get "$d/statistics/rx_packets")" \
+        "$(get "$d/statistics/tx_packets")" "$(get "$d/statistics/rx_errors")" "$(get "$d/statistics/tx_errors")"
+}
+port lan1 2.5G
+port lan2 1G
+port lan3 1G
+port wan 10G
+ip -4 addr show dev br-lan | awk '$1=="inet" && $2~/^[0-9.]+\/[0-9]+$/ {print "br-lan IPv4=" $2; n++} END{if(!n) print "br-lan IPv4=none"}'
+
+# Passive checks only. Check default ports separately from daemons.
+listen() {
+    local file=/proc/net/$1
+    [ -r "$file" ] || { printf '?'; return; }
+    local pattern=$2 state=$3
+    set -- "$file"
+    [ ! -r "$file"6 ] || set -- "$@" "$file"6
+    awk -v p="$pattern" -v s="$state" '$2~p && $4==s {yes=1} END {print yes?"yes":"no"}' "$@"
+}
+printf 'DHCPv4 dnsmasq=%s UDP/67=%s\n' "$(yn pidof dnsmasq)" "$(listen udp ':0043$' 07)"
+printf 'SSH dropbear/sshd=%s TCP/22=%s\n' "$(yn pidof dropbear sshd)" "$(listen tcp ':0016$' 0A)"
+printf 'LuCI installed=%s uhttpd=%s TCP/80=%s TCP/443=%s\n' "$(yn test -f /www/cgi-bin/luci)" \
+    "$(yn pidof uhttpd)" "$(listen tcp ':0050$' 0A)" "$(listen tcp ':01BB$' 0A)"
+
+fan=unknown
+for h in /sys/class/hwmon/hwmon*; do
+    [ "$(get "$h/name")" = pwmfan ] || continue
+    fan="RPM=$(get "$h/fan1_input") PWM=$(get "$h/pwm1")/255"
+    break
+done
+echo "Fan $fan"
+printf 'eMMC read-only=%s (1=yes)\n' "$(get /sys/class/block/mmcblk0/ro)"
+pci=0 phys=0 wl=0 up=0
+for dev in /sys/bus/pci/devices/000[123]:01:00.0; do
+    case "$(readlink "$dev/driver")" in */ath12k*) pci=$((pci+1));; esac
+done
+for p in /sys/class/ieee80211/phy*; do [ -d "$p" ] && phys=$((phys+1)); done
+for d in "$net"/*; do
+    [ -d "$d/phy80211" ] || continue
+    wl=$((wl+1))
+    [ "$(get "$d/operstate")" = up ] && up=$((up+1))
+done
+printf 'Wi-Fi ath12k PCI bound=%s/3 PHYs=%s interfaces up=%s/%s\n' "$pci" "$phys" "$up" "$wl"
+
+debug=/sys/kernel/debug
+printf 'PPE driver bound=%s\n' "$(yn test -L /sys/bus/platform/drivers/qcom_ppe/3a000000.ethernet)"
+# Never print flow records, client addresses, or wireless interface names.
+if [ -r "$debug/ppe/flows" ]; then
+    awk '/^bound:[01] / {b=substr($1,7)} / valid:1 / {v++; for(i=1;i<=NF;i++) if($i~/^packets:[0-9]+$/) {n=substr($i,9)+0; if(n>0) hit++; sum+=n}}
+         END {if (b!="") printf "PPE flowtable bound=%s valid=%d with_packets=%d packets_sum=%.0f\n",b,v,hit,sum; else print "PPE flowtable unknown"}' "$debug/ppe/flows"
+else echo 'PPE flow counters unavailable'; fi
+bands=$(get /sys/module/ath12k_wifi7/parameters/ppe_ds_band)
+case "$bands" in 0) bands=off;; all|2|5|6|2,5|2,6|5,6|2,5,6) ;; *) bands='?' ;; esac
+echo "Direct Switch band policy=$bands"
+ds=0
+for f in "$debug/ppe/direct_switch" "$debug"/ath12k/*/direct_switch; do
+    [ -r "$f" ] || continue
+    ds=1
+    case "$f" in */ppe/*) printf 'PPE DS';; *) printf 'Wi-Fi DS';; esac
+    awk '/^node:[0-9]+ / {printf "\n  "; if ($2=="unregistered") {printf "%s unregistered",$1; next}}
+         {for(i=1;i<=NF;i++) if ($i~/^(node|running|started|faulted|up_desc|down_desc|peers|bad_cookie|tx_complete|rx_recycled):[0-9]+$/) printf " %s",$i}
+         END {print ""}' "$f"
+done
+[ "$ds" = 1 ] || echo 'Direct Switch counters unavailable'
+echo 'Listeners do not confirm LAN access. Compare counters during traffic. Missing counters do not prove offload is disabled.'

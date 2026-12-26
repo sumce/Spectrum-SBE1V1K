@@ -1,0 +1,20 @@
+--- a/arch/arm64/boot/dts/qcom/ipq9570-sbe1v1k.dts
++++ b/arch/arm64/boot/dts/qcom/ipq9570-sbe1v1k.dts
+@@ -707,7 +707,7 @@
+ 
+ 	pcie@0 {
+ 		device_type = "pci";
+-		reg = <0x0 0x0 0x1 0x0 0x0>;
++		reg = <0x0 0x0 0x0 0x0 0x0>;
+ 		#address-cells = <3>;
+ 		#size-cells = <2>;
+ 		ranges;
+@@ -759,7 +759,7 @@
+ 
+ 	pcie@0,0 {
+ 		device_type = "pci";
+-		reg = <0x0 0x0 0x2 0x0 0x0>;
++		reg = <0x0 0x0 0x0 0x0 0x0>;
+ 		#address-cells = <3>;
+ 		#size-cells = <2>;
+ 		ranges;

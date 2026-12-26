@@ -1,4 +1,11 @@
 # Spectrum SBE1V1K 无线硬件加速移植
+## R3 内存测试版
+
+[下载与校验](https://github.com/sumce/Spectrum-SBE1V1K/releases/tag/ram-r3-6.18.66) · [上机步骤](ram-r3/) · [构建与验证](ram-r3/BUILD.md)
+
+R3 单独放在 `ram-r3/`，使用 Linux 6.18.66、LS3434 原生 PPE、ath12k Direct Switch 和 OpenWrt SNAPSHOT 用户空间。只用于 SBE1V1K 的 TFTP 内存启动，尚未实机验证。管理地址为 `192.168.8.1`，预设 LAN DHCP，建议先接 2.5G LAN1。请勿刷写。构建 R3 使用 `cd ram-r3/src && bash build.sh`，不要混用下方 6.12 方案的模块。
+
+## 早期 25.12.7 适配方案
 
 基于官方 [OpenWrt v25.12.7](https://github.com/openwrt/openwrt/tree/v25.12.7) 的独立开发工程，目标为 `qualcommbe/ipq95xx`，内核 Linux 6.12.122，无线栈 backports 6.18.67。采用 QSDK 12.5 的 PPE、NSS-DP 和 ECM，通过一个新的适配层把 ath12k 的 QCN9274 数据环接入 PPE-DS。
 

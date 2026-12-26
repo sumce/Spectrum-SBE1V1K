@@ -1,0 +1,40 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Only touch the three front PWM status LEDs. Never change the fan or PHY LEDs.
+set_front() {
+    local led c v
+    for c in blue red green; do
+        led="/sys/class/leds/$c:status"
+        [ -w "$led/brightness" ] || continue
+        v=0
+        [ "$1" = "$c" ] && v=44
+        [ ! -w "$led/trigger" ] || echo none > "$led/trigger"
+        echo "$v" > "$led/brightness"
+    done
+}
+tries=0
+while [ "$tries" -lt 60 ]; do
+    ready=0
+    if ip -4 addr show dev br-lan 2>/dev/null | grep -Fq 'inet 192.168.8.1/24 ' &&
+       pidof uhttpd >/dev/null && pidof dropbear >/dev/null &&
+       [ -d /sys/class/net/br-lan/brif ]; then
+        for p in lan1 lan2 lan3; do
+            [ -d "/sys/class/net/br-lan/brif/$p" ] || continue
+            ready=1
+            if [ "$(cat "/sys/class/net/$p/carrier" 2>/dev/null)" = 1 ]; then
+                set_front green
+                logger -t sbe-ready "br-lan configured, carrier on $p, SSH and HTTP processes running"
+                exit 0
+            fi
+        done
+    fi
+    tries=$((tries+1))
+    sleep 1
+done
+if [ "$ready" = 1 ]; then
+    set_front blue
+    logger -t sbe-ready "LAN configured, no carrier at end of boot check"
+else
+    set_front red
+    logger -t sbe-ready "LAN address, ports or management services missing at end of boot check"
+fi

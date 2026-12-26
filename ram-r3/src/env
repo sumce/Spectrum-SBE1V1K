@@ -1,0 +1,18 @@
+# Host paths can be set before invoking build.sh. Use an unprivileged Linux user.
+export R3="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+export OW="${OW:-$R3/ls3434}"
+export SDK="${SDK:-$R3/sdk}"
+export K="$R3/linux-6.18.66" LINUX="$R3/linux-6.18.66"
+export WIFI="$R3/wifi" R3_ENV="$R3/env"
+export ARCH=arm64 CROSS_COMPILE=aarch64-openwrt-linux-musl-
+export STAGING_DIR=$SDK/staging_dir/target-aarch64_cortex-a53_musl
+export STAGING_DIR_HOST=$SDK/staging_dir/host
+export TCD=$SDK/staging_dir/toolchain-aarch64_cortex-a53_gcc-14.3.0_musl
+export PATH="$K/scripts/dtc:$TCD/bin:/usr/bin:/bin:$STAGING_DIR_HOST/bin:$STAGING_DIR_HOST/sbin:$PATH"
+export BISON_PKGDATADIR=$STAGING_DIR_HOST/share/bison
+export M4=$STAGING_DIR_HOST/bin/m4
+export HOST_EXTRACFLAGS="-I$STAGING_DIR_HOST/include"
+export KBUILD_BUILD_USER=openwrt KBUILD_BUILD_HOST=builder
+export LANG=C LC_ALL=C
+export KBUILD_BUILD_TIMESTAMP='Fri Dec 25 16:20:00 UTC 2026' SOURCE_DATE_EPOCH=1798215600
+umask 022

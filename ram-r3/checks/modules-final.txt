@@ -1,0 +1,15 @@
+ath 17 imports, needs cfg80211
+ath12k 301 imports, needs cfg80211,mac80211,mhi,qmi_helpers
+ath12k_wifi7 229 imports, needs ath12k,cfg80211,compat,mac80211,mhi,qcom_ppe
+cfg80211 168 imports, needs compat
+compat 3 imports, needs kernel only
+mac80211 377 imports, needs cfg80211,compat
+mhi 80 imports, needs kernel only
+pcs_qcom_ipq9574 34 imports, needs kernel only
+qcom_ppe 263 imports, needs pcs_qcom_ipq9574
+qmi_helpers 29 imports, needs kernel only
+qrtr 87 imports, needs kernel only
+qrtr_mhi 17 imports, needs mhi,qrtr
+qrtr_smd 10 imports, needs qrtr
+realtek 99 imports, needs kernel only
+PASS: 14 modules, 1714 strong imports resolved; 13 DS calls: qcom_ppe_ds_available qcom_ppe_ds_peer_add qcom_ppe_ds_peer_del qcom_ppe_ds_refill_ready qcom_ppe_ds_register qcom_ppe_ds_start qcom_ppe_ds_stop qcom_ppe_ds_sync qcom_ppe_ds_unregister qcom_ppe_ds_vp_alloc qcom_ppe_ds_vp_alloc_own qcom_ppe_ds_vp_free qcom_ppe_ds_vp_route

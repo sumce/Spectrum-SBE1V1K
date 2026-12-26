@@ -1,0 +1,22 @@
+make[1]: 'Kconfig.versions' is up to date.
+  MODPOST Module.symvers
+WARNING: modpost: missing MODULE_DESCRIPTION() in compat/compat.o
+WARNING: modpost: missing MODULE_DESCRIPTION() in drivers/net/wireless/ath/ath12k/ath12k.o
+WARNING: modpost: missing MODULE_DESCRIPTION() in drivers/net/wireless/ath/ath12k/wifi7/ath12k_wifi7.o
+WARNING: modpost: missing MODULE_DESCRIPTION() in drivers/net/wireless/ath/ath.o
+WARNING: modpost: missing MODULE_DESCRIPTION() in net/wireless/cfg80211.o
+WARNING: modpost: missing MODULE_DESCRIPTION() in net/mac80211/mac80211.o
+WARNING: modpost: missing MODULE_DESCRIPTION() in drivers/soc/qcom/qmi_helpers.o
+  CC [M]  drivers/net/wireless/ath/ath12k/ath12k.mod.o
+  CC [M]  drivers/net/wireless/ath/ath12k/wifi7/ath12k_wifi7.mod.o
+  LD [M]  drivers/net/wireless/ath/ath12k/ath12k.ko
+  LD [M]  drivers/net/wireless/ath/ath12k/wifi7/ath12k_wifi7.ko
+ath.ko  imports=17  depends=cfg80211  sha256=fab063178513342a9182feaa7a9443b0152cad2c47026fabba2bc279f98d16ad
+ath12k.ko  imports=301  depends=cfg80211,mac80211,mhi,qmi_helpers  sha256=f8474ca09bece833d31a41bc9aed7d4cfff8f3faec8891940af1563054e64d39
+ath12k_wifi7 imports 13 native DS functions from qcom-ppe
+ath12k_wifi7.ko  imports=229  depends=ath12k,cfg80211,compat,mac80211,mhi,qcom_ppe  sha256=b2620c13d37681e0eafa8038e9ff1ecbc809267fbe01661013f0867a79d15e1a
+cfg80211.ko  imports=168  depends=compat  sha256=f3e33e318399da2a0100d6bb765f840ecf88d1f7b9d597a72bd3838550d5bb4e
+compat.ko  imports=3  depends=(built-in only)  sha256=ffbab80645f262a191ddad74f4c82b262f593a8be049d3e167ba061052823a8f
+mac80211.ko  imports=377  depends=cfg80211,compat  sha256=5055b740829515dd01892e761e52092ec974cb03a939928d68a295b1ecd16ec8
+qmi_helpers.ko  imports=29  depends=(built-in only)  sha256=2eb189505a2f7b90389fa79f8b7dc079e2c65f4b311924c98a3cc805f27b136a
+PASS: seven modules linked to Linux 6.18.66, exported symbols and DS provider checked.

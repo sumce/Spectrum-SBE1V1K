@@ -1,0 +1,1 @@
+PASS 114 AArch64 user ELF files, 31 linked libraries, 95 scripts, 14 modules. Board, calibration rules, services, firewall and DHCP present.

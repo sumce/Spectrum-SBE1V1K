@@ -1,0 +1,24 @@
+--- a/drivers/mmc/core/block.c
++++ b/drivers/mmc/core/block.c
+@@ -2585,7 +2585,9 @@
+ 	 * Set the read-only status based on the supported commands
+ 	 * and the write protect switch.
+ 	 */
+-	md->read_only = mmc_blk_readonly(card);
++	/* R3 RAM-only test build. Keep ART/NVMEM reads, reject block writes. */
++	md->read_only = mmc_blk_readonly(card) ||
++			(IS_ENABLED(CONFIG_INITRAMFS_FORCE) && mmc_card_mmc(card));
+ 
+ 	if (mmc_host_can_cmd23(card->host) && mmc_card_can_cmd23(card))
+ 		md->flags |= MMC_BLK_CMD23;
+--- a/arch/arm64/boot/dts/qcom/ipq9570-sbe1v1k.dts
++++ b/arch/arm64/boot/dts/qcom/ipq9570-sbe1v1k.dts
+@@ -230,6 +230,8 @@
+ };
+ 
+ &sdhc_1 {
++	#address-cells = <1>;
++	#size-cells = <0>;
+ 	bus-width = <8>;
+ 	max-frequency = <384000000>;
+ 	mmc-ddr-1_8v;

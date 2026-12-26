@@ -1,0 +1,7 @@
+. ./env
+export ROOT=$R3/userland HOST=$R3/ib/staging_dir/host
+export PATH=$HOST/bin:$PATH
+export APK=$HOST/bin/apk
+doapk() {
+ "$HOST/bin/fakeroot" "$APK" --root "$ROOT" --keys-dir "$R3/ib/keys" --arch aarch64_cortex-a53 --cache-dir "$R3/ibcache" --no-logfile --repositories-file "$R3/repositories" --no-network "$@"
+}

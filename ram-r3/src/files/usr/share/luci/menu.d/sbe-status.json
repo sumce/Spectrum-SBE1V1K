@@ -1,0 +1,8 @@
+{
+  "admin/status/sbe1v1k": {
+    "title": "SBE1V1K",
+    "order": 12,
+    "action": { "type": "view", "path": "status/sbe1v1k" },
+    "depends": { "acl": [ "sbe-status" ] }
+  }
+}
